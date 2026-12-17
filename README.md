@@ -1,3 +1,5 @@
+> **Versão principal: simples** (pasta `simples/`, guia em `guias/GUIA_SIMPLES.md`). A versão completa antiga está em `app/` e é publicada em `/completo/`.
+
 # Gestão de Eventos
 
 Sistema para uma empresa de aluguer de materiais para eventos (Moçambique, Meticais, sem IVA): stock e armazém, clientes, reservas com verificação de disponibilidade, contratos, entregas e devoluções parciais, ornamentação, brinquedos infantis, finanças, relatórios em PDF e Excel, utilizadores com perfis e auditoria.
