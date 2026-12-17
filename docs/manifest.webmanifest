@@ -1,8 +1,8 @@
 {
-  "id": "./?app=simples",
+  "id": "./",
   "name": "Gestão de Eventos",
   "short_name": "Eventos",
-  "description": "Aluguer de material para eventos: reservas, material, clientes e pagamentos. Funciona sem internet.",
+  "description": "Aluguer de materiais para eventos: stock, reservas, entregas, finanças. Funciona sem internet.",
   "lang": "pt-MZ",
   "start_url": "./index.html",
   "scope": "./",

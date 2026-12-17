@@ -322,7 +322,7 @@ export function DataPage() {
           <Confirm className="btn-ghost text-rose-700" label="Apagar todos os dados" title="Apagar todos os dados" message="Tudo o que está neste aparelho será apagado: reservas, material, clientes, pagamentos e utilizadores. Guarde uma cópia antes. Não pode ser desfeito." yes="Apagar tudo" onYes={() => { disconnectSync(); setDB(emptyDB()); flush().then(() => location.reload()); }} />
         </Card>}
       </div>
-      <p className="mt-6 text-center text-xs text-stone-400"><a className="link" href="./completo/">Versão completa (antiga)</a> · os dados dela são separados</p>
+      <p className="mt-6 text-center text-xs text-stone-400"><a className="link" href="../">Versão completa (principal)</a> · os dados dela são separados</p>
     </Page>
   );
 }
