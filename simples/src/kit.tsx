@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
-import { change, UserError, type DB, type Status, STATUS, type User } from "./data";
+import { change, parseNum, UserError, type DB, type Status, STATUS, type User } from "./data";
 
 // ------------------------------------------------------------------ rotas (#/caminho)
 const parse = () => (location.hash.replace(/^#/, "") || "/").split("?")[0] || "/";
@@ -82,10 +82,12 @@ export function Field({ label, hint, children, className }: { label: string; hin
 }
 export function Num({ value, onChange, step = "1", min = "0", className, ...rest }: { value: number; onChange: (v: number) => void; step?: string; min?: string; className?: string; "aria-label"?: string }) {
   const [txt, setTxt] = useState(String(value ?? 0));
-  useEffect(() => { if (Number(txt.replace(",", ".")) !== value) setTxt(String(value ?? 0)); }, [value]); // eslint-disable-line
-  return <input {...rest} type="number" inputMode="decimal" step={step} min={min} className={clsx("input", className)} value={txt}
+  useEffect(() => { if (parseNum(txt) !== value) setTxt(String(value ?? 0)); }, [value]); // eslint-disable-line
+  void step; void min;
+  const bad = txt.trim() !== "" && Number.isNaN(parseNum(txt));
+  return <input {...rest} type="text" inputMode="decimal" autoComplete="off" className={clsx("input", bad && "border-rose-400", className)} value={txt}
     onFocus={(e) => e.target.select()}
-    onChange={(e) => { setTxt(e.target.value); const n = Number(e.target.value.replace(",", ".")); onChange(Number.isFinite(n) ? n : 0); }} />;
+    onChange={(e) => { setTxt(e.target.value); const n = parseNum(e.target.value); onChange(Number.isNaN(n) ? 0 : n); }} />;
 }
 export function Badge({ s }: { s: Status }) {
   return <span className={clsx("chip", STATUS[s].cls)}>{STATUS[s].label}</span>;

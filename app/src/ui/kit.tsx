@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
+import { parseNum } from "../lib/format";
 import { getDB, getVersion, subscribe, transact, BusinessError, setActor, type Tx } from "../lib/db";
 import { can as canFn } from "../lib/auth";
 import type { PermissionCode } from "../lib/permissions";
@@ -147,8 +148,12 @@ export function Num({ value, onChange, step = "1", min = "0", ...rest }: Omit<In
   const [txt, setTxt] = useState(String(value ?? 0));
   const last = useRef(value);
   useEffect(() => { if (value !== last.current) { setTxt(String(value)); last.current = value; } }, [value]);
-  return <input {...rest} type="number" inputMode="decimal" step={step} min={min} className={clsx("input", rest.className)} value={txt}
-    onChange={(e) => { setTxt(e.target.value); const n = parseFloat(e.target.value.replace(",", ".")); last.current = Number.isFinite(n) ? n : 0; onChange(last.current); }} />;
+  void step; void min;
+  const bad = txt.trim() !== "" && Number.isNaN(parseNum(txt));
+  return <input {...rest} type="text" inputMode="decimal" autoComplete="off" className={clsx("input", bad && "border-rose-400", rest.className)} value={txt} title={bad ? "Escreva só números, ex.: 1500 ou 1.500,50" : rest.title}
+    onFocus={(e) => { if (txt === "0") e.target.select(); rest.onFocus?.(e); }}
+    onBlur={(e) => { const n = parseNum(txt); if (!Number.isNaN(n) && txt.trim() !== "") setTxt(String(n)); rest.onBlur?.(e); }}
+    onChange={(e) => { setTxt(e.target.value); const n = parseNum(e.target.value); last.current = Number.isNaN(n) ? 0 : n; onChange(last.current); }} />;
 }
 export function Select({ value, onChange, options, placeholder, className, required }: { value: string; onChange: (v: string) => void; options: [string, string][]; placeholder?: string; className?: string; required?: boolean }) {
   return (
