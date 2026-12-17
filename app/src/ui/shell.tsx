@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import {
-  LayoutDashboard, ClipboardList, CalendarDays, BookMarked, FileSignature, Truck, Users, Flower2, Package, Baby, SearchCheck, ArrowLeftRight,
+  LayoutDashboard, ClipboardList, CalendarDays, BookMarked, FileSignature, Truck, Users, Flower2, Package, Tags, Baby, SearchCheck, ArrowLeftRight,
   Wrench, ShoppingCart, Building2, Wallet, Banknote, Receipt, HandCoins, FileBarChart, UserCog, Settings, History,
   DatabaseBackup, Bell, LogOut, Menu, X, Cloud, CloudOff, Search, KeyRound, Download,
 } from "lucide-react";
@@ -27,6 +27,7 @@ const NAV: [string | undefined, Item[]][] = [
   ]],
   ["Armazém", [
     { href: "/stock", label: "Materiais e stock", icon: Package, perm: "stock.view" },
+    { href: "/tipos", label: "Tipos de material", icon: Tags, perm: "stock.view" },
     { href: "/brinquedos", label: "Brinquedos infantis", icon: Baby, perm: "stock.view" },
     { href: "/disponibilidade", label: "Disponibilidade", icon: SearchCheck, perm: "stock.view" },
     { href: "/movimentos", label: "Movimentações", icon: ArrowLeftRight, perm: "stock.view" },

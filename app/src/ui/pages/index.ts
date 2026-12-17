@@ -1,4 +1,4 @@
-export { Stock, ProductForm, ProductDetail, Availability, Movements, MaintenancePage, Purchases, Suppliers } from "./stock";
+export { Stock, ProductForm, ProductDetail, Availability, Movements, MaintenancePage, Purchases, Suppliers, Types } from "./stock";
 export { Clients, ClientDetail } from "./clients";
 export { Reservations, ReservationForm, ReservationDetail, Contracts } from "./reservations";
 export { Dashboard, Tasks, Calendar, Logistics, Decoration, Notifications, SearchPage } from "./operations";

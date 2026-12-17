@@ -11,6 +11,12 @@ Este guia segue o trabalho do dia-a-dia, do armazém ao fecho financeiro. Os bot
 5. **Sincronizar e cópias**: ligue a sincronização para usar o sistema no telemóvel e no portátil (ver abaixo).
 6. Se usou os dados de demonstração para formação, apague-os em **Sincronizar e cópias › Apagar dados de demonstração** antes de começar a trabalhar a sério.
 
+
+### Registar o material (rápido)
+- **Armazém › Tipos de material**: registe os tipos (ex.: *Cadeiras*, *Talheres*).
+- **Registar vários** (em *Materiais e stock* ou em *Adicionar material* ao lado de cada tipo): escreva de uma vez *Cadeiras azuis*, *Cadeiras verdes*, *Garfos*, *Colheres*… com a quantidade, o preço por dia e o custo de reposição.
+- Na reserva, escreva **a quantidade a alugar ao lado de cada material**; o sistema mostra quantos estão livres.
+
 ## O fluxo completo de um evento
 
 | # | Passo | Onde |

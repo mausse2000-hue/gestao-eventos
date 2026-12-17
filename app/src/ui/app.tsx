@@ -162,6 +162,7 @@ const ROUTES: [RegExp, Page][] = [
   [/^\/decoracao$/, { perm: "decoration.view", render: () => <P.Decoration /> }],
   [/^\/stock$/, { perm: "stock.view", render: () => <P.Stock /> }],
   [/^\/brinquedos$/, { perm: "stock.view", render: () => <P.Stock toys /> }],
+  [/^\/tipos$/, { perm: "stock.view", render: () => <P.Types /> }],
   [/^\/stock\/novo$/, { perm: "stock.manage", render: () => <P.ProductForm /> }],
   [/^\/stock\/([^/]+)\/editar$/, { perm: "stock.manage", render: ([id]) => <P.ProductForm id={id} /> }],
   [/^\/stock\/([^/]+)$/, { perm: "stock.view", render: ([id]) => <P.ProductDetail id={id} /> }],

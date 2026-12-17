@@ -1,5 +1,5 @@
 // Guarda a aplicação no aparelho para funcionar sem internet. Os dados ficam no IndexedDB, não aqui.
-const C = "eventos-mxrtw86f";
+const C = "eventos-mxrtxo91";
 const F = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(F.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("eventos-") && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

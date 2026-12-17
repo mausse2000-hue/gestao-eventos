@@ -147,3 +147,38 @@ export function decoMaterials(tx: { db: Tx["db"] }, serviceId?: string, packageI
 }
 
 export { qtyOf };
+
+// ------------------------------------------------------------------ tipos de material (categorias)
+function makePrefix(db: Tx["db"], name: string, keep = "") {
+  const base = (name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z]/g, "").toUpperCase() + "XXX").slice(0, 3);
+  let p = base, n = 1;
+  while (db.categories.some((c) => c.prefix === p && c.prefix !== keep)) p = base.slice(0, 2) + n++;
+  return p;
+}
+export function saveCategory(tx: Tx, id: string | null, d: { name: string; kind: "MATERIAL" | "BRINQUEDO" }) {
+  const name = d.name.trim();
+  assert(name, "Indique o nome do tipo.");
+  assert(!tx.db.categories.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase()), "Esse tipo já existe.");
+  if (id) { const c = tx.update("categories", id, { name, kind: d.kind }); tx.audit("Tipo de material editado", c.prefix, name); return c; }
+  const c = tx.insert("categories", { name, kind: d.kind, prefix: makePrefix(tx.db, name) });
+  tx.audit("Tipo de material criado", c.prefix, name);
+  return c;
+}
+export function deleteCategory(tx: Tx, id: string) {
+  const c = tx.must("categories", id, "Tipo");
+  assert(!tx.db.products.some((p) => p.categoryId === id), "Há material deste tipo. Mude-o de tipo ou elimine-o primeiro.");
+  tx.remove("categories", id);
+  tx.audit("Tipo de material eliminado", c.prefix, c.name);
+}
+/** Registar vários materiais do mesmo tipo de uma vez (ex.: cadeiras azuis, cadeiras verdes). */
+export function saveManyProducts(tx: Tx, categoryId: string, rows: { name: string; qty: number; priceDay: number; replacementCost: number }[], userId: string) {
+  tx.must("categories", categoryId, "Tipo");
+  const list = rows.filter((r) => r.name.trim());
+  assert(list.length, "Escreva pelo menos um material.");
+  for (const r of list) {
+    assert(!tx.db.products.some((p) => p.name.trim().toLowerCase() === r.name.trim().toLowerCase()), `Já existe um material chamado «${r.name.trim()}».`);
+    assert(r.qty >= 0, "A quantidade não pode ser negativa.");
+    saveProduct(tx, null, { ...emptyProduct(), categoryId, name: r.name.trim(), initialQty: Math.round(r.qty), priceDay: r.priceDay, replacementCost: r.replacementCost }, userId);
+  }
+  return list.length;
+}

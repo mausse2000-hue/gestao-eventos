@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import { fmtDate, mt, num, todayISO, addDays } from "../../lib/format";
 import { CONDITION, MAINTENANCE_TYPE, MOVEMENT_TYPE, PAYMENT_METHOD } from "../../lib/labels";
 import { availability, type AvailRow, quantities, STOCK_OPS, stockOperation, transfer } from "../../lib/stock";
-import { concludeMaintenance, deleteProduct, emptyProduct, recordInspection, registerPurchase, saveProduct, saveSupplier, sendToMaintenance } from "../../lib/ops";
+import { concludeMaintenance, deleteCategory, deleteProduct, emptyProduct, recordInspection, registerPurchase, saveCategory, saveManyProducts, saveProduct, saveSupplier, sendToMaintenance } from "../../lib/ops";
 import type { MovementType, Product, Supplier } from "../../lib/types";
 import { Badge, Card, DL, Empty, Field, PageHeader, Alert } from "../ui";
 import { ConfirmButton, ModalButton, Num, Select, SearchBox, go, matches, opts, useAction, useCan, useDB, useForm, usePaged, useRoute, useUser } from "../kit";
@@ -37,7 +37,8 @@ export function Stock({ toys }: { toys?: boolean }) {
   return (
     <>
       <PageHeader title={toys ? "Brinquedos infantis" : "Materiais e stock"} subtitle={toys ? "Pula-pulas, escorregas, piscinas de bolas e outros equipamentos" : "Inventário com quantidades por estado"}
-        actions={can("stock.manage") && <a href="#/stock/novo" className="btn-primary"><Plus className="h-4 w-4" />Novo {toys ? "brinquedo" : "material"}</a>} />
+        actions={can("stock.manage") && <div className="flex flex-wrap gap-2"><a href="#/tipos" className="btn-ghost">Tipos</a><a href="#/stock/novo" className="btn-secondary"><Plus className="h-4 w-4" />Um {toys ? "brinquedo" : "material"}</a>
+          <ModalButton label="Registar vários" icon={<Plus className="h-4 w-4" />} className="btn-primary" title="Registar vários de uma vez">{(close) => <ManyProductsForm close={close} toys={toys} />}</ModalButton></div>} />
       <Card pad={false}>
         <div className="flex flex-wrap gap-2 border-b border-stone-100 p-4">
           <SearchBox value={q} onChange={setQ} placeholder="Nome, código, cor…" />
@@ -393,6 +394,66 @@ function SupplierForm({ s, close, run }: { s: Supplier | null; close: () => void
       <Field label="Endereço"><input className="input" {...bind("address")} /></Field>
       <Field label="Observações"><input className="input" {...bind("notes")} /></Field>
       <button className="btn-primary w-full">Guardar</button>
+    </form>
+  );
+}
+
+// ------------------------------------------------------------------ tipos de material e registo de vários
+export function Types() {
+  const db = useDB(); const run = useAction(); const can = useCan();
+  const [name, setName] = useState(""); const [kind, setKind] = useState<"MATERIAL" | "BRINQUEDO">("MATERIAL");
+  const cats = [...db.categories].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <>
+      <PageHeader title="Tipos de material" subtitle="Os tipos arrumam o material. Ex.: tipo Cadeiras → cadeiras azuis, cadeiras verdes; tipo Talheres → garfos, facas, colheres." />
+      {can("stock.manage") && <Card title="Registar tipo" className="mb-5">
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (run((tx) => saveCategory(tx, null, { name, kind }), "Tipo registado.")) setName(""); }}>
+          <input className="input max-w-xs" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex.: Talheres" aria-label="Nome do tipo" />
+          <select className="input max-w-[180px]" value={kind} onChange={(e) => setKind(e.target.value as "MATERIAL" | "BRINQUEDO")} aria-label="Material ou brinquedo"><option value="MATERIAL">Material</option><option value="BRINQUEDO">Brinquedo infantil</option></select>
+          <button className="btn-primary"><Plus className="h-4 w-4" />Registar</button>
+        </form>
+      </Card>}
+      <Card pad={false}><div className="table-wrap"><table className="tbl">
+        <thead><tr><th>Tipo</th><th>Código</th><th>Material registado</th><th></th></tr></thead>
+        <tbody>{cats.map((c) => { const ps = db.products.filter((p) => p.categoryId === c.id); return <tr key={c.id}>
+          <td className="font-medium">{c.name}{c.kind === "BRINQUEDO" && <span className="ml-1 text-xs text-stone-500">(brinquedo)</span>}</td><td className="font-mono text-xs">{c.prefix}</td>
+          <td className="text-sm text-stone-600">{ps.length ? `${ps.length}: ${ps.slice(0, 5).map((p) => p.name).join(", ")}${ps.length > 5 ? "…" : ""}` : "—"}</td>
+          <td className="whitespace-nowrap text-right">{can("stock.manage") && <>
+            <ModalButton label="Adicionar material" icon={<Plus className="h-3.5 w-3.5" />} className="btn-ghost btn-sm" title={`Registar material do tipo ${c.name}`}>{(close) => <ManyProductsForm close={close} categoryId={c.id} />}</ModalButton>
+            <ModalButton label="Mudar nome" className="btn-ghost btn-sm" title="Mudar nome do tipo">{(close) => <RenameType id={c.id} name={c.name} kind={c.kind} close={close} />}</ModalButton>
+            {!ps.length && <ConfirmButton danger className="btn-ghost btn-sm" label="Eliminar" title={`Eliminar o tipo ${c.name}`} message="O tipo deixa de aparecer na lista." confirmLabel="Eliminar" onConfirm={() => !!run((tx) => deleteCategory(tx, c.id), "Tipo eliminado.")} />}
+          </>}</td></tr>; })}</tbody></table></div></Card>
+    </>
+  );
+}
+function RenameType({ id, name, kind, close }: { id: string; name: string; kind: "MATERIAL" | "BRINQUEDO"; close: () => void }) {
+  const run = useAction(); const [n, setN] = useState(name);
+  return <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => saveCategory(tx, id, { name: n, kind }), "Nome alterado.")) close(); }}>
+    <Field label="Nome"><input className="input" value={n} onChange={(e) => setN(e.target.value)} autoFocus /></Field>
+    <p className="text-xs text-stone-500">Os códigos do material já registado não mudam.</p><button className="btn-primary w-full">Guardar</button></form>;
+}
+type ManyRow = { name: string; qty: number; priceDay: number; replacementCost: number };
+const blankRow = (): ManyRow => ({ name: "", qty: 0, priceDay: 0, replacementCost: 0 });
+function ManyProductsForm({ close, categoryId = "", toys }: { close: () => void; categoryId?: string; toys?: boolean }) {
+  const db = useDB(); const run = useAction(); const { user } = useUser();
+  const [cat, setCat] = useState(categoryId);
+  const [rows, setRows] = useState<ManyRow[]>([blankRow(), blankRow(), blankRow()]);
+  const upd = (i: number, p: Partial<ManyRow>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
+  const cats = db.categories.filter((c) => (toys ? c.kind === "BRINQUEDO" : true)).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const n = run((tx) => saveManyProducts(tx, cat, rows, user.id), "Material registado."); if (n) close(); }}>
+      <Field label="Tipo" hint="Não encontra o tipo? Registe-o primeiro em Tipos."><Select value={cat} onChange={setCat} placeholder="Escolha o tipo…" options={cats.map((c) => [c.id, c.name])} /></Field>
+      {rows.map((r, i) => <div key={i} className="rounded-xl border border-stone-200 p-2">
+        <div className="flex gap-2"><input className="input" aria-label={`Nome ${i + 1}`} placeholder={i === 0 ? "ex.: Cadeiras azuis" : i === 1 ? "ex.: Cadeiras verdes" : "Nome do material"} value={r.name} onChange={(e) => upd(i, { name: e.target.value })} />
+          {rows.length > 1 && <button type="button" className="btn-ghost px-2" aria-label="Tirar linha" onClick={() => setRows(rows.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></button>}</div>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-xs text-stone-500">
+          <label>Quantidade que tem<Num aria-label={`Quantidade ${i + 1}`} value={r.qty} onChange={(v) => upd(i, { qty: v })} /></label>
+          <label>Preço por dia (MT)<Num aria-label={`Preço ${i + 1}`} step="0.01" value={r.priceDay} onChange={(v) => upd(i, { priceDay: v })} /></label>
+          <label>Custo de reposição<Num aria-label={`Reposição ${i + 1}`} step="0.01" value={r.replacementCost} onChange={(v) => upd(i, { replacementCost: v })} /></label>
+        </div></div>)}
+      <button type="button" className="btn-secondary w-full" onClick={() => setRows([...rows, blankRow()])}><Plus className="h-4 w-4" />Mais uma linha</button>
+      <p className="text-xs text-stone-500">Linhas sem nome são ignoradas. Cada material recebe um código automático. Os outros dados (cor, localização, fotos…) podem ser completados depois em Editar.</p>
+      <button className="btn-primary w-full">Guardar todos</button>
     </form>
   );
 }

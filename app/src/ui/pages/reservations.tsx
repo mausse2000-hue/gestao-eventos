@@ -118,6 +118,17 @@ export function ReservationForm({ id }: { id?: string }) {
       return { ...o, items, services };
     });
   };
+  /** Quantidade escrita ao lado do material: 0 tira, outro valor acrescenta ou actualiza. */
+  const setQty = (pid: string, v: number) => {
+    const q = Math.max(0, Math.round(v));
+    const has = f.items.some((i) => i.productId === pid && i.unitPrice !== 0);
+    if (!has) { if (q) addProduct(pid, q); return; }
+    setF((o) => {
+      if (!q) return { ...o, items: o.items.filter((i) => !(i.productId === pid && i.unitPrice !== 0)) };
+      let done = false;
+      return { ...o, items: o.items.flatMap((i) => { if (i.productId !== pid || i.unitPrice === 0) return [i]; if (done) return []; done = true; return [{ ...i, qty: q }]; }) };
+    });
+  };
   const updItem = (i: number, patch: Partial<ResItem>) => setF((o) => ({ ...o, items: o.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const updSvc = (i: number, patch: Partial<ResService>) => setF((o) => ({ ...o, services: o.services.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const addDeco = (kind: "s" | "p", did: string) => {
@@ -138,7 +149,7 @@ export function ReservationForm({ id }: { id?: string }) {
     const r = run((tx) => (id ? (updateReservation(tx, id, data), tx.must("reservations", id)) : createReservation(tx, data, user.id)), id ? "Reserva actualizada." : "Reserva criada.");
     if (r) go("/reservas/" + r.id);
   };
-  const prods = db.products.filter((p) => p.active && (!pcat || p.categoryId === pcat) && matches(pq, p.name, p.code)).slice(0, 60);
+  const prods = db.products.filter((p) => p.active && (!pcat || p.categoryId === pcat) && matches(pq, p.name, p.code)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
   return (
     <>
       <PageHeader title={id ? `Editar ${existing!.number}` : "Nova reserva / orçamento"} back={{ href: id ? "#/reservas/" + id : "#/reservas", label: "Voltar" }} />
@@ -172,17 +183,16 @@ export function ReservationForm({ id }: { id?: string }) {
               <div>
                 <div className="mb-2 flex gap-2"><SearchBox value={pq} onChange={setPq} placeholder="Procurar material…" /><Select className="max-w-[160px]" value={pcat} onChange={setPcat} placeholder="Categoria" options={db.categories.map((c) => [c.id, c.name])} /></div>
                 <div className="max-h-80 overflow-y-auto rounded-xl border border-stone-200">
-                  {prods.map((p) => { const a = av!.get(p.id)!; return (
-                    <button type="button" key={p.id} onClick={() => addProduct(p.id)} disabled={a.available <= 0}
-                      className="flex w-full items-center justify-between gap-2 border-b border-stone-100 px-3 py-2 text-left text-sm hover:bg-brand-50 disabled:opacity-50">
-                      <span><span className="font-medium">{p.name}</span> <span className="text-xs text-stone-400">{p.code}</span><div className="text-xs text-stone-500">{mt(p.priceDay)}/dia{p.priceHour ? ` · ${mt(p.priceHour)}/h` : ""}</div></span>
-                      <Badge tone={a.available > 0 ? "emerald" : "rose"}>{a.available} livre(s)</Badge>
-                    </button>); })}
+                  {prods.map((p) => { const a = av!.get(p.id)!; const q = f.items.filter((i) => i.productId === p.id && i.unitPrice !== 0).reduce((x, i) => x + i.qty, 0); return (
+                    <div key={p.id} className={"flex w-full items-center justify-between gap-2 border-b border-stone-100 px-3 py-2 text-sm " + (q > 0 ? "bg-brand-50" : "")}>
+                      <span className="min-w-0"><span className="font-medium">{p.name}</span> <span className="text-xs text-stone-400">{p.code}</span><div className={"text-xs " + (q > a.available ? "font-semibold text-rose-700" : a.available > 0 ? "text-stone-500" : "text-rose-700")}>{a.available} livre(s) · {mt(p.priceDay)}/dia</div></span>
+                      <Num aria-label={"Quantidade de " + p.name} className="w-20 shrink-0 text-center" value={q} onChange={(v) => setQty(p.id, v)} />
+                    </div>); })}
                   {!prods.length && <div className="p-4 text-sm text-stone-500">Nenhum material.</div>}
                 </div>
               </div>
               <div className="space-y-2">
-                {!f.items.length && <Empty>Toque num material para o adicionar.</Empty>}
+                {!f.items.length && <Empty>Escreva a quantidade a alugar ao lado de cada material.</Empty>}
                 {f.items.map((it, i) => { const p = db.products.find((x) => x.id === it.productId); const a = av!.get(it.productId); const over = (need.get(it.productId) || 0) > (a?.available ?? 0); return (
                   <div key={i} className={"rounded-xl border p-3 " + (over ? "border-rose-300 bg-rose-50" : "border-stone-200")}>
                     <div className="flex items-start justify-between gap-2"><div className="text-sm font-medium">{p?.name}<div className="text-xs font-normal text-stone-500">Disponível no período: {a?.available ?? 0}</div></div>
