@@ -21,6 +21,7 @@ export function addDays(iso: string, n: number) {
 export interface Rec { id: string; _u: number }
 export interface Item extends Rec { name: string; group: string; qty: number; broken: number; price: number; lostPrice: number }
 export interface ServiceType extends Rec { name: string; price: number }
+export interface Kind extends Rec { name: string }
 export type Role = "DONO" | "FUNCIONARIO";
 export interface User extends Rec { name: string; role: Role; salt: string; hash: string; active: boolean }
 export interface Log extends Rec { at: number; user: string; text: string }
@@ -37,11 +38,11 @@ export interface Payment extends Rec { bookingId: string; number: string; date: 
 export interface Expense extends Rec { date: string; desc: string; amount: number }
 export interface Settings { name: string; phone: string; nuit: string; address: string; bank: string; terms: string; _u: number }
 
-export const TABLES = ["items", "services", "clients", "bookings", "payments", "expenses", "users", "log"] as const;
+export const TABLES = ["kinds", "items", "services", "clients", "bookings", "payments", "expenses", "users", "log"] as const;
 export type Table = (typeof TABLES)[number];
 export interface DB {
   app: "eventos-simples"; settings: Settings; _del: Record<string, number>;
-  items: Item[]; services: ServiceType[]; clients: Client[]; bookings: Booking[]; payments: Payment[]; expenses: Expense[]; users: User[]; log: Log[];
+  kinds: Kind[]; items: Item[]; services: ServiceType[]; clients: Client[]; bookings: Booking[]; payments: Payment[]; expenses: Expense[]; users: User[]; log: Log[];
 }
 type RowOf<T extends Table> = DB[T][number];
 
@@ -63,7 +64,7 @@ export function emptyDB(): DB {
   return {
     app: "eventos-simples",
     settings: { name: "", phone: "", nuit: "", address: "", bank: "", terms: DEFAULT_TERMS, _u: 0 },
-    _del: {}, items: [], services: [], clients: [], bookings: [], payments: [], expenses: [], users: [], log: [],
+    _del: {}, kinds: [], items: [], services: [], clients: [], bookings: [], payments: [], expenses: [], users: [], log: [],
   };
 }
 export function normalize(raw: unknown): DB {
@@ -255,6 +256,31 @@ export function saveItem(d: DB, it: Partial<Item>) {
   check(!dup, "Já existe um material com esse nome.");
   return save(d, "items", { qty: 0, broken: 0, price: 0, lostPrice: 0, ...it, name: it.name!.trim(), group: (it.group || "").trim() });
 }
+/** Tipos de material (ex.: Cadeiras, Talheres). Junta os tipos registados com os que o material já usa. */
+export function kindNames(d: DB): string[] {
+  return [...new Set([...d.kinds.map((k) => k.name), ...d.items.map((i) => i.group).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+}
+export function saveKind(d: DB, name: string, oldName?: string) {
+  name = name.trim();
+  check(name, "Escreva o nome do tipo.");
+  check(name === oldName || !kindNames(d).some((k) => k.toLowerCase() === name.toLowerCase()), "Esse tipo já existe.");
+  const k = oldName ? d.kinds.find((x) => x.name === oldName) : undefined;
+  if (k) save(d, "kinds", { id: k.id, name }); else save(d, "kinds", { name });
+  if (oldName) for (const it of d.items.filter((i) => i.group === oldName)) save(d, "items", { id: it.id, group: name });
+}
+export function deleteKind(d: DB, name: string) {
+  check(!d.items.some((i) => i.group === name), "Há material deste tipo. Mude-o de tipo ou apague-o primeiro.");
+  for (const k of d.kinds.filter((x) => x.name === name)) remove(d, "kinds", k.id);
+}
+/** Registar vários materiais de uma vez (ex.: cadeiras azuis, cadeiras verdes). */
+export function saveMany(d: DB, group: string, rows: { name: string; qty: number; price: number; lostPrice: number }[]) {
+  const list = rows.filter((x) => x.name.trim());
+  check(list.length, "Escreva pelo menos um material.");
+  if (group.trim() && !kindNames(d).includes(group.trim())) saveKind(d, group);
+  for (const x of list) saveItem(d, { ...x, group: group.trim() });
+  return list.length;
+}
+
 export function deleteItem(d: DB, id: string) {
   check(!d.bookings.some((b) => b.status !== "CANCELADA" && b.lines.some((l) => l.itemId === id)), "Este material está em reservas. Não pode ser apagado.");
   remove(d, "items", id);

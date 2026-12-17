@@ -71,10 +71,14 @@ export function BookingForm({ id }: { id?: string }) {
   if (id && !old) return <Empty>Reserva não encontrada.</Empty>;
   if (old && !["ORCAMENTO", "CONFIRMADA"].includes(old.status)) return <Page title="Editar reserva" back={"/reservas/" + id}><Empty>Esta reserva já não pode ser alterada.</Empty></Page>;
 
-  const addItem = (itemId: string) => {
-    const it = d.items.find((x) => x.id === itemId)!;
-    if (f.lines.some((l) => l.itemId === itemId)) { toast(`${it.name} já está na lista: altere a quantidade.`); return; }
-    set("lines", [...f.lines, { itemId, qty: 1, price: it.price }]);
+  const setQty = (itemId: string, v: number) => {
+    const q = Math.max(0, Math.round(v));
+    setF((x) => {
+      const has = x.lines.some((l) => l.itemId === itemId);
+      if (!q) return { ...x, lines: x.lines.filter((l) => l.itemId !== itemId) };
+      if (has) return { ...x, lines: x.lines.map((l) => (l.itemId === itemId ? { ...l, qty: q } : l)) };
+      return { ...x, lines: [...x.lines, { itemId, qty: q, price: d.items.find((i) => i.id === itemId)?.price || 0 }] };
+    });
   };
   const submit = () => {
     let clientId = f.clientId;
@@ -109,22 +113,23 @@ export function BookingForm({ id }: { id?: string }) {
           <Card title="2. Material">
             {!d.items.length ? <Empty>Ainda não há material registado. <a className="link" href="#/material">Registar material</a></Empty> : <>
               <input type="search" className="input mb-2" placeholder="Procurar material (ex.: garfos, cadeiras)…" value={iq} onChange={(e) => setIq(e.target.value)} />
-              <div className="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-stone-200 p-2">
-                {groups.map(([g, list]) => <div key={g}><div className="mb-1 text-xs font-semibold uppercase text-stone-500">{g}</div>
-                  <div className="flex flex-wrap gap-2">{list.map((it) => { const fr = free(it.id); const on = f.lines.some((l) => l.itemId === it.id); return (
-                    <button key={it.id} type="button" onClick={() => addItem(it.id)} className={clsx("rounded-xl border px-3 py-2 text-left text-sm", on ? "border-brand-600 bg-brand-50" : "border-stone-200 bg-white hover:border-brand-300")}>
-                      <div className="font-medium">{it.name}</div><div className={clsx("text-xs", fr <= 0 ? "text-rose-700" : "text-stone-500")}>{fr} livres · {mt(it.price)}</div></button>); })}</div></div>)}
+              <p className="mb-2 text-xs text-stone-500">Escreva a quantidade a alugar ao lado de cada material. "Livres" já conta as outras reservas confirmadas nessas datas.</p>
+              <div className="max-h-[28rem] space-y-3 overflow-y-auto rounded-xl border border-stone-200 p-2">
+                {groups.map(([g, list]) => <div key={g}><div className="mb-1 px-1 text-xs font-semibold uppercase text-stone-500">{g}</div>
+                  <div className="divide-y divide-stone-100">{list.map((it) => { const fr = free(it.id); const l = f.lines.find((x) => x.itemId === it.id); const q = l?.qty || 0; return (
+                    <div key={it.id} className={clsx("grid grid-cols-[1fr_84px] items-center gap-2 rounded-lg px-1 py-1.5", q > 0 && "bg-brand-50")}>
+                      <div className="min-w-0"><div className="truncate text-sm font-medium">{it.name}</div>
+                        <div className={clsx("text-xs", q > fr ? "font-semibold text-rose-700" : fr <= 0 ? "text-rose-700" : "text-stone-500")}>{q > fr ? `Só há ${Math.max(0, fr)} livres` : `${fr} livres`} · {mt(l?.price ?? it.price)}/un.{q > 0 && <> · <b>{mt(q * (l?.price ?? it.price))}</b></>}</div></div>
+                      <Num aria-label={"Quantidade de " + it.name} value={q} onChange={(v) => setQty(it.id, v)} className="text-center" />
+                    </div>); })}</div></div>)}
               </div>
-              <p className="mt-1 text-xs text-stone-500">Toque para adicionar. "Livres" já conta as outras reservas confirmadas nessas datas.</p>
+              {f.lines.length > 0 && <details className="mt-2 rounded-xl border border-stone-200 p-2 text-sm">
+                <summary className="cursor-pointer font-medium">Escolhido: {f.lines.length} material(is) · {mt(f.lines.reduce((a, l) => a + l.qty * l.price, 0))} <span className="font-normal text-stone-500">(toque para mudar preços)</span></summary>
+                <div className="mt-2 divide-y divide-stone-100">{f.lines.map((l, i) => <div key={l.itemId} className="grid grid-cols-[1fr_60px_100px] items-center gap-2 py-1.5">
+                  <span className="truncate">{d.items.find((x) => x.id === l.itemId)?.name}</span><span className="text-right tabular-nums">{l.qty} ×</span>
+                  <Num aria-label="Preço por unidade" step="0.01" value={l.price} onChange={(v) => set("lines", f.lines.map((x, k) => k === i ? { ...x, price: v } : x))} />
+                </div>)}</div></details>}
             </>}
-            {f.lines.length > 0 && <div className="mt-3 divide-y divide-stone-100 rounded-xl border border-stone-200">{f.lines.map((l, i) => { const it = d.items.find((x) => x.id === l.itemId); const fr = free(l.itemId); return (
-              <div key={l.itemId} className="grid grid-cols-[1fr_76px_100px_32px] items-center gap-2 p-2 text-sm">
-                <div className="min-w-0"><div className="truncate font-medium">{it?.name}</div><div className={clsx("text-xs", l.qty > fr ? "font-semibold text-rose-700" : "text-stone-500")}>{l.qty > fr ? `Só há ${Math.max(0, fr)} livres` : `${fr} livres`} · {mt(l.qty * l.price)}</div></div>
-                <Num aria-label="Quantidade" value={l.qty} onChange={(v) => set("lines", f.lines.map((x, k) => k === i ? { ...x, qty: Math.round(v) } : x))} />
-                <Num aria-label="Preço por unidade" step="0.01" value={l.price} onChange={(v) => set("lines", f.lines.map((x, k) => k === i ? { ...x, price: v } : x))} />
-                <button type="button" className="btn-ghost px-1" aria-label="Tirar" onClick={() => set("lines", f.lines.filter((_, k) => k !== i))}><X className="h-4 w-4" /></button>
-              </div>); })}
-              <div className="grid grid-cols-[1fr_76px_100px_32px] gap-2 px-2 pb-1 text-[11px] uppercase text-stone-400"><span /><span>Qtd.</span><span>Preço un.</span><span /></div></div>}
           </Card>
 
           <Card title="3. Serviços (decoração, transporte, montagem…)">

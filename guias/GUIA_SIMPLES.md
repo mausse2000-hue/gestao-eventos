@@ -5,13 +5,13 @@ Sem IVA e sem cauções. Valores em MT, datas DD/MM/AAAA.
 
 ## Primeiro uso
 1. Escreva o nome da empresa, o seu nome e um PIN (4 a 8 números). Fica como **Dono**.
-2. **Material**: registe tudo o que aluga (ex.: grupo *Talheres* → Garfos, Facas, Colheres), com a quantidade, o preço de aluguer por unidade e o "preço se perder".
+2. **Material › Tipos**: registe os tipos (ex.: *Cadeiras*, *Talheres*). Depois, em **Registar vários** (ou *Adicionar material* ao lado de cada tipo), escreva de uma vez todo o material desse tipo: *Cadeiras azuis*, *Cadeiras verdes*; *Garfos*, *Colheres*… com a quantidade que tem, o preço de aluguer por unidade e o "preço se perder".
 3. **Mais › Serviços**: registe os serviços que faz sempre (decoração, transporte, montagem) com o preço habitual.
 4. **Mais › Dados da empresa**: telefone, NUIT, contas para pagamento e as condições do contrato.
 5. **Mais › Utilizadores**: crie os funcionários, cada um com o seu PIN.
 
 ## O dia-a-dia de uma reserva
-1. **Reservas › Nova reserva**: cliente (ou *Novo*), evento, datas, toque no material e nos serviços. O sistema diz quantas unidades estão livres nessas datas.
+1. **Reservas › Nova reserva**: cliente (ou *Novo*), evento, datas e, ao lado de cada material, **a quantidade a alugar**. O sistema diz quantas unidades estão livres nessas datas. Depois toque nos serviços.
 2. Fica como **Orçamento** (pode imprimir). Quando o cliente aceitar: **Confirmar reserva** (o material fica reservado).
 3. **Receber pagamento**: regista e abre logo o recibo para imprimir.
 4. **Imprimir › Contrato** para o cliente assinar.
