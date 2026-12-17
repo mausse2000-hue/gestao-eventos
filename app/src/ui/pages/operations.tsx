@@ -47,7 +47,7 @@ export function Dashboard() {
           <Stat label="Receitas do mês" value={mt(s.revenue)} icon={<Wallet className="h-5 w-5" />} tone="emerald" href="#/financas" />
           <Stat label="Despesas do mês" value={mt(s.expenses)} icon={<Wallet className="h-5 w-5" />} tone="rose" href="#/despesas" />
           <Stat label="Lucro do mês" value={mt(s.profit)} icon={<Wallet className="h-5 w-5" />} tone={s.profit >= 0 ? "emerald" : "rose"} href="#/financas" />
-          <Stat label="A receber de clientes" value={mt(rec.receivable)} hint={`Cauções em posse ${mt(rec.depositsHeld)}`} icon={<HandCoins className="h-5 w-5" />} tone="gold" href="#/dividas" />
+          <Stat label="A receber de clientes" value={mt(rec.receivable)} icon={<HandCoins className="h-5 w-5" />} tone="gold" href="#/dividas" />
         </>}
       </div>
       {overdue.length > 0 && <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"><b>Devoluções em atraso:</b> {overdue.map((r) => <a key={r.id} className="link ml-2" href={"#/reservas/" + r.id}>{r.number} ({cname(db, r.clientId)})</a>)}</div>}

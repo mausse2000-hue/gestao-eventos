@@ -5,7 +5,7 @@ import { BusinessError, type Tx } from "./db";
 import { emptyProduct, saveClient, saveDecoService, saveProduct } from "./ops";
 import { changeStatus, createReservation, type ResInput } from "./reservations";
 import { createContract, registerDelivery, registerReturn } from "./contracts";
-import { receiveDeposit, registerExpense, registerPayment } from "./finance";
+import { registerExpense, registerPayment } from "./finance";
 import type { Product } from "./types";
 
 export function loadDemo(tx: Tx, U: string) {
@@ -39,8 +39,7 @@ export function loadDemo(tx: Tx, U: string) {
     services: [sv("ORNAMENTACAO", deco.name, 1, 18000, { decoServiceId: deco.id }), sv("TRANSPORTE", "Transporte Maputo–Marracuene", 1, 3500)] }), U);
   changeStatus(tx, r1.id, "CONFIRMADA", U);
   registerPayment(tx, { reservationId: r1.id, type: "SINAL", category: "ALUGUER_MATERIAIS", method: "MPESA", amount: 20000, date: d(-20), description: "DEMO-MP1" }, U);
-  createContract(tx, r1.id, { deposit: 5000, terms: tx.db.settings.terms });
-  receiveDeposit(tx, { reservationId: r1.id, amount: 5000, method: "NUMERARIO", date: d(-11), notes: "" });
+  createContract(tx, r1.id, { terms: tx.db.settings.terms });
   const all1 = tx.must("reservations", r1.id).items;
   registerDelivery(tx, r1.id, { lines: all1.map((i) => ({ productId: i.productId, qty: i.qty })), receivedBy: "Paulo (noivo)", notes: "", date: d(-11) }, U);
   registerReturn(tx, r1.id, { lines: all1.map((i) => ({ productId: i.productId, good: i.productId === cadeira.id ? i.qty - 2 : i.qty, damaged: i.productId === cadeira.id ? 2 : 0, missing: 0 })), notes: "2 cadeiras com pernas partidas", final: true, date: d(-9) }, U);
@@ -50,7 +49,7 @@ export function loadDemo(tx: Tx, U: string) {
     items: [it(pula, 1, 800, "HORA", 6), it(cadeira, 80, 60)], services: [sv("TRANSPORTE", "Transporte do pula-pula", 1, 1500), sv("ACOMPANHAMENTO", "Monitor durante o evento", 6, 300)] }), U);
   changeStatus(tx, r2.id, "CONFIRMADA", U);
   registerPayment(tx, { reservationId: r2.id, type: "SINAL", category: "BRINQUEDOS", method: "TRANSFERENCIA", amount: 5000, date: d(-3), description: "" }, U);
-  createContract(tx, r2.id, { deposit: 2000, terms: tx.db.settings.terms });
+  createContract(tx, r2.id, { terms: tx.db.settings.terms });
   registerDelivery(tx, r2.id, { lines: tx.must("reservations", r2.id).items.map((i) => ({ productId: i.productId, qty: i.qty })), receivedBy: "Directora", notes: "", date: d(-1) }, U);
 
   // 3) Aniversário confirmado para a próxima semana e 4) baptizado pendente

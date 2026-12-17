@@ -17,7 +17,7 @@ export const PERMISSIONS = {
   "decoration.view": { name: "Consultar serviços de decoração", module: "Decoração" },
   "decoration.manage": { name: "Gerir serviços e pacotes de decoração", module: "Decoração" },
   "finance.view": { name: "Consultar finanças", module: "Finanças" },
-  "finance.manage": { name: "Registar recebimentos, despesas e cauções", module: "Finanças" },
+  "finance.manage": { name: "Registar recebimentos e despesas", module: "Finanças" },
   "finance.void": { name: "Anular operações financeiras", module: "Finanças" },
   "reports.view": { name: "Relatórios operacionais", module: "Relatórios" },
   "reports.finance": { name: "Relatórios financeiros", module: "Relatórios" },

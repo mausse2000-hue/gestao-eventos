@@ -13,11 +13,6 @@ export const CONTRACT_STATUS: Record<string, { label: string; tone: Tone }> = {
   ENCERRADO: { label: "Encerrado", tone: "slate" },
   CANCELADO: { label: "Cancelado", tone: "rose" },
 };
-export const DEPOSIT_STATUS: Record<string, { label: string; tone: Tone }> = {
-  EM_POSSE: { label: "Em posse (a devolver)", tone: "amber" },
-  DEVOLVIDA: { label: "Devolvida", tone: "slate" },
-  RETIDA: { label: "Retida", tone: "rose" },
-};
 export type Tone = "amber" | "sky" | "emerald" | "violet" | "brand" | "slate" | "rose" | "gold";
 
 export const EVENT_TYPES = [
@@ -66,7 +61,6 @@ export const PAYMENT_TYPE: Record<string, string> = {
   SINAL: "Sinal / adiantamento",
   PAGAMENTO: "Pagamento",
   MULTA: "Multa / indemnização",
-  CAUCAO_RETIDA: "Caução retida",
   OUTRA_RECEITA: "Outra receita",
 };
 export const REVENUE_CATEGORY: Record<string, string> = {
@@ -87,7 +81,6 @@ export const PAYMENT_METHOD: Record<string, string> = {
   TRANSFERENCIA: "Transferência bancária",
   POS: "POS / cartão",
   CHEQUE: "Cheque",
-  CAUCAO: "Compensação com caução",
 };
 export const EXPENSE_CATEGORY: Record<string, string> = {
   AQUISICAO_MATERIAIS: "Aquisição de materiais",

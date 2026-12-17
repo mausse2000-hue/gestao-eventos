@@ -1,4 +1,4 @@
-// Finanças: recebimentos, despesas, cauções, dívidas e resultados. Sem IVA (a empresa não paga impostos).
+// Finanças: recebimentos, despesas, dívidas e resultados. Sem IVA (a empresa não paga impostos).
 import { round2, todayISO } from "./format";
 import { assert, type Tx } from "./db";
 import { totals } from "./reservations";
@@ -6,7 +6,7 @@ import type { DB, Reservation } from "./types";
 
 export interface Balance { total: number; charges: number; due: number; paid: number; balance: number }
 
-/** Saldo da reserva = valor + encargos não perdoados − recebimentos válidos. Cauções não contam. */
+/** Saldo da reserva = valor + encargos não perdoados − recebimentos válidos. */
 export function balanceOf(db: DB, r: Reservation): Balance {
   const total = r.status === "CANCELADA" ? 0 : totals(r).total;
   const charges = round2(db.charges.filter((c) => c.reservationId === r.id && !c.waived).reduce((a, c) => a + c.amount, 0));
@@ -64,7 +64,6 @@ export function voidPayment(tx: Tx, id: string, reason: string) {
   assert(reason.trim(), "Indique o motivo da anulação.");
   const p = tx.must("payments", id, "Recebimento");
   assert(!p.void, "Este recebimento já está anulado.");
-  assert(p.type !== "CAUCAO_RETIDA", "Retenções de caução não se anulam aqui.");
   tx.update("payments", id, { void: true, voidReason: reason });
   tx.audit("Recebimento anulado", p.number, `${p.amount} MT · ${reason}`);
 }
@@ -74,36 +73,6 @@ export function voidExpense(tx: Tx, id: string, reason: string) {
   assert(!e.void, "Esta despesa já está anulada.");
   tx.update("expenses", id, { void: true, voidReason: reason });
   tx.audit("Despesa anulada", e.number, `${e.amount} MT · ${reason}`);
-}
-
-export function receiveDeposit(tx: Tx, d: { reservationId: string; amount: number; method: string; date: string; notes: string }) {
-  assert(d.amount > 0, "O valor deve ser superior a zero.");
-  const r = tx.must("reservations", d.reservationId, "Reserva");
-  assert(r.status !== "CANCELADA", "Reserva cancelada.");
-  const number = tx.nextNumber("CAU", "deposits");
-  const dep = tx.insert("deposits", { number, reservationId: r.id, date: d.date, amount: round2(d.amount), method: d.method, status: "EM_POSSE", retained: 0, returned: 0, settledDate: "", notes: d.notes });
-  tx.audit("Caução recebida", number, `${d.amount.toFixed(2)} MT (${r.number})`);
-  return dep;
-}
-
-/** A parte retida passa a receita (abate à dívida); o resto é devolvido ao cliente. */
-export function settleDeposit(tx: Tx, id: string, retain: number, date: string, userId: string) {
-  const dep = tx.must("deposits", id, "Caução");
-  assert(dep.status === "EM_POSSE", "Esta caução já foi liquidada.");
-  retain = round2(retain);
-  assert(retain >= 0 && retain <= dep.amount, "O valor retido deve estar entre 0 e o valor da caução.");
-  const r = tx.must("reservations", dep.reservationId, "Reserva");
-  if (retain > 0) {
-    const b = balanceOf(tx.db, r);
-    assert(retain <= round2(b.balance), `Só pode reter até ao valor em dívida (${b.balance.toFixed(2)} MT).`);
-    const number = tx.nextNumber("REC", "payments");
-    tx.insert("payments", {
-      number, date, amount: retain, method: "CAUCAO", type: "CAUCAO_RETIDA", category: "MULTAS_INDEMNIZACOES",
-      reservationId: r.id, clientId: r.clientId, description: `Retenção da caução ${dep.number}`, userId, void: false, voidReason: "",
-    });
-  }
-  tx.update("deposits", id, { status: retain > 0 ? "RETIDA" : "DEVOLVIDA", retained: retain, returned: round2(dep.amount - retain), settledDate: date });
-  tx.audit("Caução liquidada", dep.number, `retido ${retain.toFixed(2)} MT, devolvido ${(dep.amount - retain).toFixed(2)} MT`);
 }
 
 const inRange = (d: string, from: string, to: string) => d >= from && d <= to;
@@ -116,13 +85,9 @@ export function periodSummary(db: DB, from: string, to: string) {
   const expenseByCat: Record<string, number> = {};
   for (const e of exps) expenseByCat[e.category] = round2((expenseByCat[e.category] || 0) + e.amount);
   const revenue = round2(pays.reduce((a, p) => a + p.amount, 0));
-  const retained = round2(pays.filter((p) => p.type === "CAUCAO_RETIDA").reduce((a, p) => a + p.amount, 0));
   const expenses = round2(exps.reduce((a, e) => a + e.amount, 0));
-  const depositsIn = round2(db.deposits.filter((d) => inRange(d.date, from, to)).reduce((a, d) => a + d.amount, 0));
-  const depositsReturned = round2(db.deposits.filter((d) => d.settledDate && inRange(d.settledDate, from, to)).reduce((a, d) => a + d.returned, 0));
   return {
-    revenue, retained, cashRevenue: round2(revenue - retained), expenses, profit: round2(revenue - expenses),
-    depositsIn, depositsReturned, cashFlow: round2(revenue - retained + depositsIn - expenses - depositsReturned),
+    revenue, expenses, profit: round2(revenue - expenses), cashFlow: round2(revenue - expenses),
     revenueByCat, expenseByCat,
   };
 }
@@ -136,8 +101,7 @@ export function receivables(db: DB) {
     billed += b.due; received += b.paid;
     if (b.balance > 0.004) { receivable += b.balance; debtors.push({ r, b }); }
   }
-  const depositsHeld = round2(db.deposits.filter((d) => d.status === "EM_POSSE").reduce((a, d) => a + d.amount, 0));
-  return { receivable: round2(receivable), billed: round2(billed), received: round2(received), depositsHeld, debtors };
+  return { receivable: round2(receivable), billed: round2(billed), received: round2(received), debtors };
 }
 
 export { todayISO };

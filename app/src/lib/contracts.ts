@@ -8,14 +8,13 @@ export function contractOf(db: DB, reservationId: string) {
   return db.contracts.find((c) => c.reservationId === reservationId && c.status !== "CANCELADO");
 }
 
-export function createContract(tx: Tx, reservationId: string, d: { deposit: number; terms: string }) {
+export function createContract(tx: Tx, reservationId: string, d: { terms: string }) {
   const r = tx.must("reservations", reservationId, "Reserva");
   const existing = contractOf(tx.db, reservationId);
   assert(!existing, `Esta reserva já tem o contrato ${existing?.number}.`);
   assert(r.status === "CONFIRMADA", "Só reservas confirmadas podem gerar contrato.");
-  assert(d.deposit >= 0, "Caução inválida.");
   const number = tx.nextNumber("CTR", "contracts");
-  const c = tx.insert("contracts", { number, reservationId, date: todayISO(), deposit: round2(d.deposit), terms: d.terms, status: "ACTIVO", closedAt: "" });
+  const c = tx.insert("contracts", { number, reservationId, date: todayISO(), terms: d.terms, status: "ACTIVO", closedAt: "" });
   tx.update("reservations", reservationId, { status: "EM_PREPARACAO", history: [...r.history, { at: tx.now, status: "EM_PREPARACAO", userId: "" }] });
   tx.audit("Contrato gerado", number, `a partir de ${r.number}`);
   return c;

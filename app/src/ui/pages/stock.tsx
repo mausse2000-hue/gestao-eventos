@@ -316,7 +316,7 @@ function ConcludeForm({ id, qty, close, run, userId }: { id: string; qty: number
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => concludeMaintenance(tx, id, v, userId), "Manutenção concluída.")) close(); }}>
       <div className="grid grid-cols-2 gap-3"><Field label="Reparadas (voltam ao stock)"><Num value={v.fixed} onChange={set("fixed")} /></Field><Field label="Abatidas (sem reparação)"><Num value={v.scrapped} onChange={set("scrapped")} /></Field></div>
-      <div className="grid grid-cols-2 gap-3"><Field label="Custo (MT)" hint="Cria a despesa automaticamente."><Num step="0.01" value={v.cost} onChange={set("cost")} /></Field><Field label="Pago por"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field></div>
+      <div className="grid grid-cols-2 gap-3"><Field label="Custo (MT)" hint="Cria a despesa automaticamente."><Num step="0.01" value={v.cost} onChange={set("cost")} /></Field><Field label="Pago por"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field></div>
       <Field label="Data"><input type="date" className="input" {...bind("date")} /></Field>
       <button className="btn-primary w-full">Concluir</button>
     </form>
@@ -350,7 +350,7 @@ function PurchaseForm({ close, run, userId }: { close: () => void; run: ReturnTy
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Data"><input type="date" className="input" {...bind("date")} /></Field>
         <Field label="Fornecedor"><Select value={v.supplierId} onChange={set("supplierId")} placeholder="—" options={db.suppliers.map((s) => [s.id, s.name])} /></Field>
-        <Field label="Pagamento"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field>
+        <Field label="Pagamento"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field>
       </div>
       <div className="space-y-2">
         {v.lines.map((l, i) => (

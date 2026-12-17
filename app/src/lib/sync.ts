@@ -12,7 +12,7 @@ export function isFresh(db: DB | null): boolean {
 
 const NUMBERED: [string, string][] = [
   ["reservations", "number"], ["contracts", "number"], ["deliveries", "number"], ["returns", "number"],
-  ["payments", "number"], ["deposits", "number"], ["expenses", "number"], ["maintenance", "number"],
+  ["payments", "number"], ["expenses", "number"], ["maintenance", "number"],
   ["purchases", "number"], ["clients", "code"], ["products", "code"], ["decoServices", "code"], ["decoPackages", "code"],
 ];
 

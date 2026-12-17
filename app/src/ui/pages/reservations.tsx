@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, Printer, Truck, PackageCheck, FileSignature, Banknote, ShieldCheck, Camera } from "lucide-react";
+import { Plus, Pencil, Trash2, Printer, Truck, PackageCheck, FileSignature, Banknote, Camera } from "lucide-react";
 import { fmtDate, fmtDateTime, mt, num, round2, todayISO } from "../../lib/format";
-import { CHARGE_TYPE, DEPOSIT_STATUS, EVENT_TYPES, EXECUTION_STATUS, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY, SERVICE_TYPE, CONTRACT_STATUS } from "../../lib/labels";
+import { CHARGE_TYPE, EVENT_TYPES, EXECUTION_STATUS, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY, SERVICE_TYPE, CONTRACT_STATUS } from "../../lib/labels";
 import { availability, HOLDING } from "../../lib/stock";
 import { changeStatus, createReservation, lineTotal, serviceTotal, setServiceStatus, totals, TRANSITIONS, updateReservation, type ResInput } from "../../lib/reservations";
 import { addCharge, contractOf, createContract, logisticsState, registerDelivery, registerReturn, waiveCharge } from "../../lib/contracts";
-import { balanceOf, defaultCategory, receiveDeposit, registerPayment, settleDeposit, voidPayment } from "../../lib/finance";
+import { balanceOf, defaultCategory, registerPayment, voidPayment } from "../../lib/finance";
 import { decoMaterials } from "../../lib/ops";
 import { savePhoto, photoURL } from "../../lib/store";
 import type { Reservation, ResItem, ResService, ResStatus } from "../../lib/types";
@@ -41,6 +41,39 @@ export function Reservations() {
           <tbody>{slice.map((r) => { const b = balanceOf(db, r); return (
             <tr key={r.id} className="cursor-pointer" onClick={() => go("/reservas/" + r.id)}><td><a className="link font-mono text-xs" href={"#/reservas/" + r.id}>{r.number}</a></td><td>{cname(db, r.clientId)}</td><td>{r.eventType}{r.eventName && <div className="text-xs text-stone-500">{r.eventName}</div>}</td>
               <td className="whitespace-nowrap">{fmtDate(r.eventDate)}</td><td>{r.venue}</td><td><StatusBadge map={RESERVATION_STATUS} value={r.status} /></td><td className="num">{mt(b.due)}</td><td className="num">{b.balance > 0.004 ? <span className="text-rose-700">{mt(b.balance)}</span> : "—"}</td></tr>); })}</tbody>
+        </table></div>}
+        {pager}
+      </Card>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ contratos (lista e impressão)
+export function Contracts() {
+  const db = useDB();
+  const [q, setQ] = useState(""); const [st, setSt] = useState("");
+  const rows = db.contracts
+    .map((c) => ({ c, r: db.reservations.find((x) => x.id === c.reservationId) }))
+    .filter((x): x is { c: typeof x.c; r: Reservation } => !!x.r)
+    .filter(({ c, r }) => (!st || c.status === st) && matches(q, c.number, r.number, cname(db, r.clientId), r.venue, r.eventType))
+    .sort((a, b) => b.c._c - a.c._c);
+  const { slice, pager } = usePaged(rows);
+  const pending = db.reservations.filter((r) => r.status === "CONFIRMADA" && !contractOf(db, r.id));
+  return (
+    <>
+      <PageHeader title="Contratos" subtitle="Imprima ou guarde em PDF qualquer contrato. Os contratos geram-se na ficha da reserva confirmada." />
+      {pending.length > 0 && <Alert tone="sky">{pending.length === 1 ? "1 reserva confirmada ainda não tem contrato" : `${pending.length} reservas confirmadas ainda não têm contrato`}: {pending.map((r, i) => <span key={r.id}>{i ? ", " : ""}<a className="link" href={"#/reservas/" + r.id}>{r.number} ({cname(db, r.clientId)})</a></span>)}. Abra a reserva e clique em <b>Gerar contrato</b>.</Alert>}
+      <Card pad={false} className="mt-4">
+        <div className="flex flex-wrap gap-2 border-b border-stone-100 p-4">
+          <SearchBox value={q} onChange={setQ} placeholder="N.º, cliente, reserva…" />
+          <Select className="max-w-[200px]" value={st} onChange={setSt} placeholder="Todos os estados" options={Object.entries(CONTRACT_STATUS).map(([k, v]) => [k, v.label])} />
+        </div>
+        {!rows.length ? <div className="p-5"><Empty>{db.contracts.length ? "Nenhum contrato corresponde aos filtros." : "Ainda não há contratos."}</Empty></div> : <div className="table-wrap"><table className="tbl">
+          <thead><tr><th>Contrato</th><th>Data</th><th>Cliente</th><th>Reserva</th><th>Evento</th><th>Estado</th><th className="num">Total</th><th></th></tr></thead>
+          <tbody>{slice.map(({ c, r }) => <tr key={c.id}><td className="font-mono text-xs">{c.number}</td><td>{fmtDate(c.date)}</td><td>{cname(db, r.clientId)}</td>
+            <td><a className="link font-mono text-xs" href={"#/reservas/" + r.id}>{r.number}</a></td><td>{r.eventType} · {fmtDate(r.eventDate)}</td>
+            <td><StatusBadge map={CONTRACT_STATUS} value={c.status} /></td><td className="num">{mt(totals(r).total)}</td>
+            <td><a className="btn-secondary btn-sm" href={`#/imprimir/contrato/${r.id}`}><Printer className="h-4 w-4" />Imprimir</a></td></tr>)}</tbody>
         </table></div>}
         {pager}
       </Card>
@@ -275,7 +308,7 @@ function PaymentForm({ r, close }: { r: Reservation; close: () => void }) {
         <Field label="Valor (MT)"><Num step="0.01" value={v.amount} onChange={set("amount")} /></Field>
         <Field label="Data"><input type="date" className="input" {...bind("date")} /></Field>
         <Field label="Tipo"><Select value={v.type} onChange={set("type")} options={[["SINAL", PAYMENT_TYPE.SINAL], ["PAGAMENTO", PAYMENT_TYPE.PAGAMENTO], ["MULTA", PAYMENT_TYPE.MULTA]]} /></Field>
-        <Field label="Forma de pagamento"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field>
+        <Field label="Forma de pagamento"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field>
         <Field label="Categoria de receita" className="col-span-2"><Select value={v.category} onChange={set("category")} options={opts(REVENUE_CATEGORY)} /></Field>
         <Field label="Referência / observação" className="col-span-2"><input className="input" {...bind("description")} placeholder="ex.: n.º da transacção M-Pesa" /></Field>
       </div>
@@ -294,7 +327,6 @@ export function ReservationDetail({ id }: { id: string }) {
   const t = totals(r); const b = balanceOf(db, r);
   const ls = logisticsState(db, r.id);
   const pays = db.payments.filter((p) => p.reservationId === r.id);
-  const deps = db.deposits.filter((d) => d.reservationId === r.id);
   const charges = db.charges.filter((x) => x.reservationId === r.id);
   const dels = db.deliveries.filter((x) => x.reservationId === r.id);
   const rets = db.returns.filter((x) => x.reservationId === r.id);
@@ -316,7 +348,7 @@ export function ReservationDetail({ id }: { id: string }) {
         </>} />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[["Total", mt(t.total)], ["Encargos", mt(b.charges)], ["Pago", mt(b.paid)], ["Em dívida", mt(b.balance)], ["Cauções em posse", mt(deps.filter((d) => d.status === "EM_POSSE").reduce((a, d) => a + d.amount, 0))]].map(([l, v]) => (
+        {[["Total", mt(t.total)], ["Encargos", mt(b.charges)], ["Pago", mt(b.paid)], ["Em dívida", mt(b.balance)]].map(([l, v]) => (
           <div key={l} className="card p-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">{l}</div><div className={"mt-1 text-lg font-semibold tabular-nums " + (l === "Em dívida" && b.balance > 0.004 ? "text-rose-700" : "")}>{v}</div></div>
         ))}
       </div>
@@ -327,7 +359,7 @@ export function ReservationDetail({ id }: { id: string }) {
         {contract && <a className="btn-secondary btn-sm" href={`#/imprimir/ficha/${r.id}`}><Printer className="h-4 w-4" />Ficha de entrega</a>}
       </div>
 
-      <Tabs value={tab} onChange={setTab} tabs={[["resumo", "Resumo"], ["logistica", `Entregas e devoluções (${dels.length + rets.length})`], ["financeiro", `Pagamentos e cauções (${pays.length + deps.length})`], ["historico", "Histórico"]]} />
+      <Tabs value={tab} onChange={setTab} tabs={[["resumo", "Resumo"], ["logistica", `Entregas e devoluções (${dels.length + rets.length})`], ["financeiro", `Pagamentos (${pays.length})`], ["historico", "Histórico"]]} />
 
       {tab === "resumo" && <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Evento"><DL items={[
@@ -369,16 +401,11 @@ export function ReservationDetail({ id }: { id: string }) {
       </div>}
 
       {tab === "financeiro" && <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Pagamentos" pad={false}>
+        <Card title="Pagamentos" pad={false} className="lg:col-span-2">
           {!pays.length ? <div className="p-5 text-sm text-stone-500">Sem pagamentos.</div> : <div className="table-wrap"><table className="tbl"><thead><tr><th>Recibo</th><th>Data</th><th>Tipo</th><th className="num">Valor</th><th></th></tr></thead>
             <tbody>{pays.map((p) => <tr key={p.id} className={p.void ? "opacity-50" : ""}><td><a className="link" href={`#/imprimir/recibo/${p.id}`}>{p.number}</a></td><td>{fmtDate(p.date)}</td><td>{PAYMENT_TYPE[p.type]}<div className="text-xs text-stone-500">{PAYMENT_METHOD[p.method]}</div></td>
               <td className="num">{p.void ? <s>{mt(p.amount)}</s> : mt(p.amount)}{p.void && <div className="text-xs text-rose-700">Anulado: {p.voidReason}</div>}</td>
-              <td>{!p.void && p.type !== "CAUCAO_RETIDA" && can("finance.void") && <ConfirmButton danger className="btn-ghost btn-sm" label="Anular" title={`Anular ${p.number}`} message="O recebimento fica registado como anulado e o valor volta a estar em dívida." requireReason="Motivo da anulação" confirmLabel="Anular" onConfirm={(why) => !!run((tx) => voidPayment(tx, p.id, why), "Recebimento anulado.")} />}</td></tr>)}</tbody></table></div>}
-        </Card>
-        <Card title="Cauções" actions={can("finance.manage") && contract && contract.status !== "CANCELADO" && <ModalButton label="Receber caução" icon={<ShieldCheck className="h-4 w-4" />} className="btn-secondary btn-sm" title="Receber caução">{(close) => <DepositForm r={r} suggested={contract.deposit} close={close} />}</ModalButton>}>
-          {!deps.length ? <p className="text-sm text-stone-500">{contract ? `Caução prevista no contrato: ${mt(contract.deposit)}.` : "A caução é recebida depois de gerar o contrato."}</p> : <ul className="space-y-2 text-sm">{deps.map((d) => <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 p-3">
-            <span><b>{d.number}</b> · {fmtDate(d.date)} · {mt(d.amount)} <StatusBadge map={DEPOSIT_STATUS} value={d.status} />{d.status !== "EM_POSSE" && <div className="text-xs text-stone-500">Retido {mt(d.retained)} · devolvido {mt(d.returned)} em {fmtDate(d.settledDate)}</div>}</span>
-            {d.status === "EM_POSSE" && can("finance.manage") && <ModalButton label="Liquidar" className="btn-primary btn-sm" title={`Liquidar caução ${d.number}`}>{(close) => <SettleForm depId={d.id} amount={d.amount} max={Math.max(0, b.balance)} close={close} />}</ModalButton>}</li>)}</ul>}
+              <td>{!p.void && can("finance.void") && <ConfirmButton danger className="btn-ghost btn-sm" label="Anular" title={`Anular ${p.number}`} message="O recebimento fica registado como anulado e o valor volta a estar em dívida." requireReason="Motivo da anulação" confirmLabel="Anular" onConfirm={(why) => !!run((tx) => voidPayment(tx, p.id, why), "Recebimento anulado.")} />}</td></tr>)}</tbody></table></div>}
         </Card>
         <Card title="Encargos (danos, perdas, atrasos)" className="lg:col-span-2" actions={can("contracts.manage") && contract && <ModalButton label="Adicionar encargo" className="btn-secondary btn-sm" title="Adicionar encargo">{(close) => <ChargeForm r={r} close={close} />}</ModalButton>}>
           {!charges.length ? <p className="text-sm text-stone-500">Sem encargos.</p> : <table className="tbl"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th className="num">Valor</th><th></th></tr></thead>
@@ -394,36 +421,11 @@ export function ReservationDetail({ id }: { id: string }) {
 
 function ContractForm({ r, close }: { r: Reservation; close: () => void }) {
   const db = useDB(); const run = useAction();
-  const { v, set, bind } = useForm({ deposit: round2((totals(r).total * db.settings.depositPct) / 100), terms: db.settings.terms });
+  const { v, set, bind } = useForm({ terms: db.settings.terms });
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => createContract(tx, r.id, v), "Contrato gerado.")) close(); }}>
-      <Field label="Caução a pedir (MT)" hint={`${db.settings.depositPct}% do total por defeito. A caução não é receita.`}><Num step="0.01" value={v.deposit} onChange={set("deposit")} /></Field>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => createContract(tx, r.id, v), "Contrato gerado. Pode imprimi-lo agora.")) { close(); go("/imprimir/contrato/" + r.id); } }}>
       <Field label="Condições do contrato"><textarea className="input" rows={8} {...bind("terms")} /></Field>
       <button className="btn-primary w-full">Gerar contrato</button>
-    </form>
-  );
-}
-function DepositForm({ r, suggested, close }: { r: Reservation; suggested: number; close: () => void }) {
-  const run = useAction();
-  const { v, set, bind } = useForm({ amount: suggested, method: "NUMERARIO", date: todayISO(), notes: "" });
-  return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => receiveDeposit(tx, { ...v, reservationId: r.id }), "Caução registada.")) close(); }}>
-      <div className="grid grid-cols-2 gap-3"><Field label="Valor (MT)"><Num step="0.01" value={v.amount} onChange={set("amount")} /></Field><Field label="Data"><input type="date" className="input" {...bind("date")} /></Field></div>
-      <Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field>
-      <Field label="Observações"><input className="input" {...bind("notes")} /></Field>
-      <button className="btn-primary w-full">Registar caução</button>
-    </form>
-  );
-}
-function SettleForm({ depId, amount, max, close }: { depId: string; amount: number; max: number; close: () => void }) {
-  const run = useAction(); const { user } = useUser();
-  const [retain, setRetain] = useState(Math.min(amount, max)); const [date, setDate] = useState(todayISO());
-  return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => settleDeposit(tx, depId, retain, date, user.id), "Caução liquidada.")) close(); }}>
-      <Alert tone="sky">Caução {mt(amount)} · dívida actual {mt(max)}. A parte retida abate à dívida e conta como receita; o resto é devolvido ao cliente.</Alert>
-      <div className="grid grid-cols-2 gap-3"><Field label="Reter (MT)"><Num step="0.01" value={retain} onChange={setRetain} /></Field><Field label="Data"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field></div>
-      <p className="text-sm">A devolver ao cliente: <b>{mt(Math.max(0, amount - retain))}</b></p>
-      <button className="btn-primary w-full">Liquidar caução</button>
     </form>
   );
 }

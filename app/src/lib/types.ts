@@ -9,7 +9,7 @@ export type RoleCode = "ADMIN" | "GESTOR" | "ARMAZEM" | "FINANCEIRO" | "FUNCIONA
 export interface Settings {
   name: string; nuit: string; phone: string; email: string; address: string; logo: string;
   bank: string; mobileMoney: string;
-  signalPct: number; depositPct: number; lateFeePct: number; damagePct: number;
+  signalPct: number; lateFeePct: number; damagePct: number;
   terms: string; currency: "MT";
 }
 
@@ -85,7 +85,7 @@ export interface Reservation extends Rec {
 }
 
 export interface Contract extends Rec {
-  number: string; reservationId: string; date: string; deposit: number; terms: string;
+  number: string; reservationId: string; date: string; terms: string;
   status: "ACTIVO" | "EM_CURSO" | "ENCERRADO" | "CANCELADO"; closedAt: string;
 }
 
@@ -110,11 +110,6 @@ export interface Payment extends Rec {
   void: boolean; voidReason: string;
 }
 
-export interface Deposit extends Rec {
-  number: string; reservationId: string; date: string; amount: number; method: string;
-  status: "EM_POSSE" | "DEVOLVIDA" | "RETIDA"; retained: number; returned: number; settledDate: string; notes: string;
-}
-
 export interface Expense extends Rec {
   number: string; date: string; category: string; description: string; amount: number; method: string;
   supplierId: string; ref: string; userId: string; void: boolean; voidReason: string;
@@ -125,7 +120,7 @@ export interface Audit extends Rec { at: number; userId: string; action: string;
 export const TABLES = [
   "users", "categories", "locations", "suppliers", "products", "movements", "maintenance", "purchases",
   "clients", "decoServices", "decoPackages", "reservations", "contracts", "deliveries", "returns",
-  "charges", "payments", "deposits", "expenses", "audit",
+  "charges", "payments", "expenses", "audit",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 
@@ -139,5 +134,5 @@ export interface DB {
   products: Product[]; movements: Movement[]; maintenance: Maintenance[]; purchases: Purchase[];
   clients: Client[]; decoServices: DecoService[]; decoPackages: DecoPackage[];
   reservations: Reservation[]; contracts: Contract[]; deliveries: Delivery[]; returns: Return[];
-  charges: Charge[]; payments: Payment[]; deposits: Deposit[]; expenses: Expense[]; audit: Audit[];
+  charges: Charge[]; payments: Payment[]; expenses: Expense[]; audit: Audit[];
 }

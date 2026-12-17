@@ -115,7 +115,6 @@ export function SettingsPage() {
       </div><div className="mt-4 flex justify-end"><button type="button" className="btn-primary" onClick={save}>Guardar</button></div></Card>}
       {tab === "regras" && <Card><div className="grid gap-4 sm:grid-cols-4">
         <Field label="Sinal sugerido (%)"><Num value={s.signalPct} onChange={(v) => setS({ ...s, signalPct: v })} /></Field>
-        <Field label="Caução sugerida (%)"><Num value={s.depositPct} onChange={(v) => setS({ ...s, depositPct: v })} /></Field>
         <Field label="Multa por atraso (% por dia)"><Num value={s.lateFeePct} onChange={(v) => setS({ ...s, lateFeePct: v })} /></Field>
         <Field label="Encargo por dano (% do custo de reposição)"><Num value={s.damagePct} onChange={(v) => setS({ ...s, damagePct: v })} /></Field>
         <Field label="Condições do contrato (texto padrão)" className="sm:col-span-4"><textarea className="input" rows={9} {...b("terms")} /></Field>
@@ -220,7 +219,7 @@ function removeDemo(tx: Parameters<Parameters<typeof transact>[0]>[0]) {
   const del = <T extends (typeof TABLES)[number]>(t: T, f: (r: (typeof tx.db)[T][number]) => boolean) => (tx.db[t] as { id: string }[]).filter((r) => f(r as never)).forEach((r) => tx.remove(t, r.id));
   del("movements", (m) => prods.has(m.productId)); del("maintenance", (m) => prods.has(m.productId));
   del("purchases", (p) => p.lines.some((l) => prods.has(l.productId)));
-  for (const t of ["contracts", "deliveries", "returns", "charges", "deposits"] as const) del(t, (r) => res.has((r as { reservationId: string }).reservationId));
+  for (const t of ["contracts", "deliveries", "returns", "charges"] as const) del(t, (r) => res.has((r as { reservationId: string }).reservationId));
   del("payments", (p) => res.has(p.reservationId) || clients.has(p.clientId));
   del("expenses", (e) => isDemo(e.description));
   del("reservations", (r) => res.has(r.id)); del("clients", (c) => clients.has(c.id)); del("products", (p) => prods.has(p.id));

@@ -4,7 +4,7 @@ import { emptyProduct, saveClient, saveProduct, sendToMaintenance, concludeMaint
 import { qtyOf, availability, stockOperation } from "../app/src/lib/stock";
 import { changeStatus, createReservation, totals, type ResInput } from "../app/src/lib/reservations";
 import { createContract, registerDelivery, registerReturn } from "../app/src/lib/contracts";
-import { balanceOf, periodSummary, receiveDeposit, registerExpense, registerPayment, settleDeposit, voidPayment } from "../app/src/lib/finance";
+import { balanceOf, periodSummary, registerExpense, registerPayment, voidPayment } from "../app/src/lib/finance";
 import { merge } from "../app/src/lib/sync";
 import { alerts, buildReport } from "../app/src/lib/reports";
 import { addDays, todayISO } from "../app/src/lib/format";
@@ -95,7 +95,7 @@ describe("aluguer de ponta a ponta", () => {
     const p = product("Cadeira", 10); const c = client();
     const r = transact((tx) => createReservation(tx, resInput(c.id, p.id, 8, day(0), day(0)), "u1"));
     transact((tx) => changeStatus(tx, r.id, "CONFIRMADA", "u1"));
-    transact((tx) => createContract(tx, r.id, { deposit: 500, terms: "x" }));
+    transact((tx) => createContract(tx, r.id, { terms: "x" }));
     expect(() => transact((tx) => changeStatus(tx, r.id, "CONFIRMADA", "u1"))).toThrow();
     transact((tx) => registerDelivery(tx, r.id, { lines: [{ productId: p.id, qty: 5 }], receivedBy: "Ana", notes: "" }, "u1"));
     expect(qtyOf(getDB(), p.id)).toMatchObject({ rented: 5, available: 5 });
@@ -113,24 +113,22 @@ describe("aluguer de ponta a ponta", () => {
 });
 
 describe("finanças", () => {
-  it("caução não é receita; retenção abate à dívida; não deixa pagar a mais; anulação repõe a dívida", () => {
+  it("pagamentos abatem à dívida; não deixa pagar a mais; anulação repõe a dívida; lucro", () => {
     const p = product("Cadeira", 10); const c = client();
     const r = transact((tx) => createReservation(tx, resInput(c.id, p.id, 10), "u1"));
-    transact((tx) => receiveDeposit(tx, { reservationId: r.id, amount: 300, method: "NUMERARIO", date: todayISO(), notes: "" }));
     expect(periodSummary(getDB(), day(-1), day(1)).revenue).toBe(0);
+    transact((tx) => registerPayment(tx, { reservationId: r.id, type: "SINAL", category: "ALUGUER_MATERIAIS", method: "MPESA", amount: 200, date: todayISO(), description: "" }, "u1"));
     expect(() => transact((tx) => registerPayment(tx, { reservationId: r.id, type: "PAGAMENTO", category: "ALUGUER_MATERIAIS", method: "MPESA", amount: 600, date: todayISO(), description: "" }, "u1"))).toThrow(/excede/);
-    const pay = transact((tx) => registerPayment(tx, { reservationId: r.id, type: "SINAL", category: "ALUGUER_MATERIAIS", method: "MPESA", amount: 200, date: todayISO(), description: "" }, "u1"));
-    const dep = getDB().deposits[0];
-    transact((tx) => settleDeposit(tx, dep.id, 300, todayISO(), "u1"));
+    const pay = transact((tx) => registerPayment(tx, { reservationId: r.id, type: "PAGAMENTO", category: "ALUGUER_MATERIAIS", method: "NUMERARIO", amount: 300, date: todayISO(), description: "" }, "u1"));
     const rr = () => getDB().reservations.find((x) => x.id === r.id)!;
     expect(balanceOf(getDB(), rr()).balance).toBe(0);
-    expect(periodSummary(getDB(), day(-1), day(1))).toMatchObject({ revenue: 500, retained: 300 });
+    expect(periodSummary(getDB(), day(-1), day(1))).toMatchObject({ revenue: 500, cashFlow: 500 });
     expect(() => transact((tx) => voidPayment(tx, pay.id, ""))).toThrow(/motivo/);
     transact((tx) => voidPayment(tx, pay.id, "erro"));
-    expect(balanceOf(getDB(), rr()).balance).toBe(200);
+    expect(balanceOf(getDB(), rr()).balance).toBe(300);
     expect(getDB().audit.some((a) => a.action === "Recebimento anulado")).toBe(true);
     transact((tx) => registerExpense(tx, { category: "COMBUSTIVEL", description: "Gasóleo", amount: 100, date: todayISO(), method: "NUMERARIO" }, "u1"));
-    expect(periodSummary(getDB(), day(-1), day(1)).profit).toBe(200);
+    expect(periodSummary(getDB(), day(-1), day(1)).profit).toBe(100);
   });
 });
 

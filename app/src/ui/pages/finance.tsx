@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Plus, FileDown, FileSpreadsheet } from "lucide-react";
 import { addDays, fmtDate, mt, todayISO } from "../../lib/format";
-import { DEPOSIT_STATUS, EXPENSE_CATEGORY, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY } from "../../lib/labels";
+import { EXPENSE_CATEGORY, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY } from "../../lib/labels";
 import { periodSummary, receivables, registerExpense, registerPayment, voidExpense, voidPayment } from "../../lib/finance";
 import { buildReport, REPORTS, type Filters } from "../../lib/reports";
 import { reportPdf, reportXlsx } from "../../lib/export";
@@ -42,17 +42,14 @@ export function Finance() {
   const rec = useMemo(() => receivables(db), [db]);
   return (
     <>
-      <PageHeader title="Resumo financeiro" subtitle="Sem IVA. Cauções não contam como receita até serem retidas." />
+      <PageHeader title="Resumo financeiro" subtitle="Sem IVA." />
       {ui}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Receitas" value={mt(s.revenue)} hint={s.retained ? `inclui ${mt(s.retained)} de cauções retidas` : undefined} tone="emerald" href="#/recebimentos" />
+        <Stat label="Receitas" value={mt(s.revenue)} tone="emerald" href="#/recebimentos" />
         <Stat label="Despesas" value={mt(s.expenses)} tone="rose" href="#/despesas" />
         <Stat label="Lucro operacional" value={mt(s.profit)} tone={s.profit >= 0 ? "emerald" : "rose"} />
-        <Stat label="Fluxo de caixa" value={mt(s.cashFlow)} hint="entradas − saídas, incluindo cauções" tone="sky" />
-        <Stat label="Cauções recebidas" value={mt(s.depositsIn)} tone="gold" href="#/caucoes" />
-        <Stat label="Cauções devolvidas" value={mt(s.depositsReturned)} tone="stone" href="#/caucoes" />
+        <Stat label="Fluxo de caixa" value={mt(s.cashFlow)} hint="entradas − saídas" tone="sky" />
         <Stat label="A receber (hoje)" value={mt(rec.receivable)} tone="rose" href="#/dividas" />
-        <Stat label="Cauções em posse (hoje)" value={mt(rec.depositsHeld)} tone="gold" href="#/caucoes" />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Receitas por categoria"><HBarChart money data={Object.entries(s.revenueByCat).map(([k, v]) => ({ nome: REVENUE_CATEGORY[k] || k, valor: v }))} /></Card>
@@ -70,7 +67,7 @@ function OtherRevenueForm({ close }: { close: () => void }) {
       <p className="text-sm text-stone-600">Pagamentos de reservas registam-se na própria reserva. Aqui registe outras receitas.</p>
       <div className="grid grid-cols-2 gap-3"><Field label="Valor (MT)"><Num step="0.01" value={v.amount} onChange={set("amount")} /></Field><Field label="Data"><input type="date" className="input" {...bind("date")} /></Field></div>
       <Field label="Cliente (opcional)"><Select value={v.clientId} onChange={set("clientId")} placeholder="—" options={db.clients.map((c) => [c.id, c.name])} /></Field>
-      <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><Select value={v.category} onChange={set("category")} options={opts(REVENUE_CATEGORY)} /></Field><Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field></div>
+      <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><Select value={v.category} onChange={set("category")} options={opts(REVENUE_CATEGORY)} /></Field><Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field></div>
       <Field label="Descrição"><input className="input" {...bind("description")} /></Field>
       <button className="btn-primary w-full">Registar</button>
     </form>
@@ -96,7 +93,7 @@ export function Payments() {
             <tr key={p.id} className={p.void ? "opacity-50" : ""}><td><a className="link" href={`#/imprimir/recibo/${p.id}`}>{p.number}</a></td><td>{fmtDate(p.date)}</td><td>{cname(db, p.clientId)}</td><td>{r ? <a className="link" href={"#/reservas/" + r.id}>{r.number}</a> : "—"}</td>
               <td>{PAYMENT_TYPE[p.type]}<div className="text-xs text-stone-500">{REVENUE_CATEGORY[p.category]}</div></td><td>{PAYMENT_METHOD[p.method]}</td>
               <td className="num">{p.void ? <><s>{mt(p.amount)}</s><div className="text-xs text-rose-700">Anulado: {p.voidReason}</div></> : mt(p.amount)}</td>
-              <td>{!p.void && p.type !== "CAUCAO_RETIDA" && can("finance.void") && <ConfirmButton danger className="btn-ghost btn-sm" label="Anular" title={`Anular ${p.number}`} message="O recebimento não é apagado: fica marcado como anulado e registado na auditoria." requireReason="Motivo da anulação" confirmLabel="Anular" onConfirm={(why) => !!run((tx) => voidPayment(tx, p.id, why), "Recebimento anulado.")} />}</td></tr>); })}</tbody>
+              <td>{!p.void && can("finance.void") && <ConfirmButton danger className="btn-ghost btn-sm" label="Anular" title={`Anular ${p.number}`} message="O recebimento não é apagado: fica marcado como anulado e registado na auditoria." requireReason="Motivo da anulação" confirmLabel="Anular" onConfirm={(why) => !!run((tx) => voidPayment(tx, p.id, why), "Recebimento anulado.")} />}</td></tr>); })}</tbody>
           <tfoot><tr><td colSpan={6} className="px-3 py-2.5 text-right font-medium">Total válido</td><td className="num px-3 font-semibold">{mt(total)}</td><td /></tr></tfoot>
         </table></div>}
         {pager}
@@ -111,7 +108,7 @@ function ExpenseForm({ close }: { close: () => void }) {
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => registerExpense(tx, v, user.id), "Despesa registada.")) close(); }}>
       <div className="grid grid-cols-2 gap-3"><Field label="Valor (MT)"><Num step="0.01" value={v.amount} onChange={set("amount")} /></Field><Field label="Data"><input type="date" className="input" {...bind("date")} /></Field></div>
-      <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><Select value={v.category} onChange={set("category")} options={opts(EXPENSE_CATEGORY)} /></Field><Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD).filter(([k]) => k !== "CAUCAO")} /></Field></div>
+      <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><Select value={v.category} onChange={set("category")} options={opts(EXPENSE_CATEGORY)} /></Field><Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field></div>
       <Field label="Descrição *"><input className="input" required {...bind("description")} /></Field>
       <div className="grid grid-cols-2 gap-3"><Field label="Fornecedor"><Select value={v.supplierId} onChange={set("supplierId")} placeholder="—" options={db.suppliers.map((s) => [s.id, s.name])} /></Field><Field label="Referência / factura"><input className="input" {...bind("ref")} /></Field></div>
       <button className="btn-primary w-full">Registar despesa</button>
@@ -141,23 +138,6 @@ export function Expenses() {
         </table></div>}
         {pager}
       </Card>
-    </>
-  );
-}
-
-export function Deposits() {
-  const db = useDB();
-  const [st, setSt] = useState("EM_POSSE");
-  const rows = db.deposits.filter((d) => !st || d.status === st).sort((a, b) => b._c - a._c);
-  const held = db.deposits.filter((d) => d.status === "EM_POSSE").reduce((a, d) => a + d.amount, 0);
-  return (
-    <>
-      <PageHeader title="Cauções" subtitle={`Em posse (a devolver ou reter): ${mt(held)}. Liquide-as na ficha da reserva.`} />
-      <div className="mb-3"><Select className="max-w-[220px]" value={st} onChange={setSt} placeholder="Todas" options={Object.entries(DEPOSIT_STATUS).map(([k, v]) => [k, v.label])} /></div>
-      <Card pad={false}>{!rows.length ? <div className="p-5"><Empty>Sem cauções.</Empty></div> : <div className="table-wrap"><table className="tbl">
-        <thead><tr><th>N.º</th><th>Recebida</th><th>Reserva</th><th>Cliente</th><th>Estado</th><th className="num">Valor</th><th className="num">Retido</th><th className="num">Devolvido</th></tr></thead>
-        <tbody>{rows.map((d) => { const r = db.reservations.find((x) => x.id === d.reservationId); return <tr key={d.id}><td className="font-mono text-xs">{d.number}</td><td>{fmtDate(d.date)}</td><td><a className="link" href={"#/reservas/" + d.reservationId}>{r?.number}</a></td><td>{r ? cname(db, r.clientId) : "—"}</td><td><StatusBadge map={DEPOSIT_STATUS} value={d.status} /></td><td className="num">{mt(d.amount)}</td><td className="num">{d.status !== "EM_POSSE" ? mt(d.retained) : "—"}</td><td className="num">{d.status !== "EM_POSSE" ? mt(d.returned) : "—"}</td></tr>; })}</tbody>
-      </table></div>}</Card>
     </>
   );
 }

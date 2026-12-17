@@ -29,9 +29,8 @@ export const DEFAULT_TERMS = `1. Os materiais são entregues em bom estado de co
 2. O cliente é responsável pela guarda dos materiais desde a entrega até à recolha.
 3. Materiais danificados serão cobrados de acordo com o custo de reparação/reposição. Materiais não devolvidos serão cobrados pelo custo de reposição.
 4. Atrasos na devolução implicam o pagamento de uma multa diária sobre o valor de aluguer dos materiais em atraso.
-5. A caução será devolvida após a verificação dos materiais, deduzidos eventuais encargos.
-6. A reserva só é garantida após o pagamento do sinal acordado.
-7. O cancelamento com menos de 7 dias de antecedência poderá implicar a perda do sinal.`;
+5. A reserva só é garantida após o pagamento do sinal acordado.
+6. O cancelamento com menos de 7 dias de antecedência poderá implicar a perda do sinal.`;
 
 let seq = 0;
 export function uid(): string {
@@ -51,7 +50,7 @@ export function emptyDB(): DB {
     version: 1,
     settings: {
       name: "", nuit: "", phone: "", email: "", address: "", logo: "", bank: "", mobileMoney: "",
-      signalPct: 50, depositPct: 20, lateFeePct: 10, damagePct: 50, terms: DEFAULT_TERMS, currency: "MT",
+      signalPct: 50, lateFeePct: 10, damagePct: 50, terms: DEFAULT_TERMS, currency: "MT",
     },
     perms: defaultPerms(),
     _meta: { settings: 0, perms: 0 },

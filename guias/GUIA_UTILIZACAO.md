@@ -5,7 +5,7 @@ Este guia segue o trabalho do dia-a-dia, do armazém ao fecho financeiro. Os bot
 ## Primeiro acesso (Administrador)
 
 1. Abra o sistema e crie a conta do Administrador: nome, utilizador e palavra-passe (mínimo 8 caracteres, com letras e números). Não há palavra-passe padrão.
-2. **Configurações**: nome da empresa, NUIT, contactos, logótipo (aparece nos contratos e recibos), dados bancários/M-Pesa, condições do contrato e regras de cálculo (sinal %, caução %, multa por atraso %/dia, encargo por dano %).
+2. **Configurações**: nome da empresa, NUIT, contactos, logótipo (aparece nos contratos e recibos), dados bancários/M-Pesa, condições do contrato e regras de cálculo (sinal %, multa por atraso %/dia, encargo por dano %).
 3. **Configurações › Localizações**: crie as zonas do armazém (ex.: "Armazém 1 — Prateleira A").
 4. **Utilizadores**: crie uma conta para cada funcionário com o perfil certo. A palavra-passe temporária aparece uma vez no ecrã; entregue-a ao funcionário (terá de a mudar).
 5. **Sincronizar e cópias**: ligue a sincronização para usar o sistema no telemóvel e no portátil (ver abaixo).
@@ -21,13 +21,13 @@ Este guia segue o trabalho do dia-a-dia, do armazém ao fecho financeiro. Os bot
 | 4 | Criar a reserva / orçamento | Reservas › Nova reserva |
 | 5 | Enviar o orçamento e confirmar | Reserva › Orçamento (imprimir/PDF) › Confirmar reserva |
 | 6 | Registar o sinal | Reserva › Registar pagamento / sinal |
-| 7 | Gerar o contrato | Reserva › Gerar contrato (caução e condições) |
+| 7 | Gerar e imprimir o contrato | Reserva › Gerar contrato (abre logo a impressão); depois em **Contratos** › Imprimir |
 | 8 | Preparar os materiais | Reserva › Ficha de entrega (imprimir e marcar) |
 | 9 | Registar a entrega | Reserva › Registar entrega (ou Entregas e devoluções) |
 | 10 | Registar a devolução | Reserva › Registar devolução (ou Entregas e devoluções) |
 | 11 | Verificar o estado dos materiais | Na devolução: bom estado / danificado / em falta |
 | 12 | Stock actualizado | Automático |
-| 13 | Fechar e acertar contas | Reserva › pagamento final; Reserva › Pagamentos e cauções › Liquidar |
+| 13 | Fechar e acertar contas | Reserva › pagamento final |
 
 ### 1. Materiais
 - O **código** é criado automaticamente pelo prefixo da categoria (ex.: CAD-0001).
@@ -60,16 +60,15 @@ Este guia segue o trabalho do dia-a-dia, do armazém ao fecho financeiro. Os bot
 - Marque **Devolução final** para encerrar o contrato quando já não vai haver mais entregas.
 - Imprima os **comprovativos** de entrega e devolução para assinatura.
 
-### 13. Caução e fecho
-- A caução recebida **não é receita**: aparece em "Cauções a devolver".
-- Na reserva, separador **Pagamentos e cauções**, **Liquidar** a caução: indique quanto reter (até ao valor em dívida). A parte retida passa a receita e abate à dívida; o resto é devolvido ao cliente.
+### 13. Fecho
+- Encargos de danos, perdas e atrasos somam-se à dívida da reserva; registe o pagamento final no separador **Pagamentos**.
 - Encargos podem ser perdoados (com motivo) por quem tem permissão.
 
 ## Finanças
 - **Recebimentos**: os pagamentos de reservas registam-se na reserva; aqui pode registar outras receitas. Cada recebimento tem recibo imprimível.
 - **Despesas**: combustível, salários, energia, água, renda, etc. Despesas de aquisições e manutenções são criadas automaticamente.
 - **Erros**: recebimentos e despesas não se editam nem apagam. Use **Anular** (com motivo); fica registado na auditoria.
-- **Resumo financeiro**: mês, trimestre, ano ou período à escolha, com receita bruta, despesas, lucro operacional, valores a receber, recebidos e cauções.
+- **Resumo financeiro**: mês, trimestre, ano ou período à escolha, com receita bruta, despesas, lucro operacional, valores a receber e recebidos.
 
 ## Relatórios
 Escolha o relatório, aplique filtros (datas, categoria, cliente, estado) e exporte em **PDF** ou **Excel**. Todos os números vêm da base de dados.
@@ -84,7 +83,7 @@ O sino no topo mostra os alertas: novas reservas por confirmar, eventos nos pró
 | Administrador | tudo, incluindo utilizadores, permissões, configuração, auditoria, cópias e anulações |
 | Gestor | clientes, reservas (criar, confirmar, cancelar), contratos, decoração, consulta financeira, relatórios |
 | Responsável do armazém | materiais, entradas/saídas, manutenção, aquisições, fornecedores, entregas e devoluções |
-| Financeiro | recebimentos, despesas, cauções, dívidas, relatórios financeiros |
+| Financeiro | recebimentos, despesas, dívidas, relatórios financeiros |
 | Funcionário | as suas tarefas, registo de entregas e devoluções, consulta de stock |
 
 O Administrador pode ajustar estas permissões em **Utilizadores › Permissões por perfil**.

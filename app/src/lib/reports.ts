@@ -122,8 +122,6 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
       for (const [k, v] of Object.entries(s.expenseByCat)) rows.push({ grupo: "Despesas", rubrica: EXPENSE_CATEGORY[k] || k, valor: v });
       rows.push({ grupo: "Despesas", rubrica: "Total de despesas", valor: s.expenses });
       rows.push({ grupo: "Resultado", rubrica: "Lucro operacional (receitas − despesas)", valor: s.profit });
-      rows.push({ grupo: "Cauções", rubrica: "Cauções recebidas (não são receita)", valor: s.depositsIn });
-      rows.push({ grupo: "Cauções", rubrica: "Cauções devolvidas", valor: s.depositsReturned });
       rows.push({ grupo: "Caixa", rubrica: "Fluxo de caixa do período", valor: s.cashFlow });
       return { title: REPORTS.financeiro.label, subtitle: periodLabel(f), columns: [{ key: "grupo", label: "Grupo" }, { key: "rubrica", label: "Rubrica" }, { key: "valor", label: "Valor", type: "money" }], rows };
     }

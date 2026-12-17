@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import {
-  LayoutDashboard, ClipboardList, CalendarDays, BookMarked, Truck, Users, Flower2, Package, Baby, SearchCheck, ArrowLeftRight,
-  Wrench, ShoppingCart, Building2, Wallet, Banknote, Receipt, ShieldCheck, HandCoins, FileBarChart, UserCog, Settings, History,
+  LayoutDashboard, ClipboardList, CalendarDays, BookMarked, FileSignature, Truck, Users, Flower2, Package, Baby, SearchCheck, ArrowLeftRight,
+  Wrench, ShoppingCart, Building2, Wallet, Banknote, Receipt, HandCoins, FileBarChart, UserCog, Settings, History,
   DatabaseBackup, Bell, LogOut, Menu, X, Cloud, CloudOff, Search, KeyRound, Download,
 } from "lucide-react";
 import { can } from "../lib/auth";
@@ -20,6 +20,7 @@ const NAV: [string | undefined, Item[]][] = [
   ]],
   ["Operação", [
     { href: "/reservas", label: "Reservas e eventos", icon: BookMarked, perm: "reservations.view" },
+    { href: "/contratos", label: "Contratos", icon: FileSignature, perm: "reservations.view" },
     { href: "/logistica", label: "Entregas e devoluções", icon: Truck, perm: "logistics.operate" },
     { href: "/clientes", label: "Clientes", icon: Users, perm: "clients.view" },
     { href: "/decoracao", label: "Ornamentação", icon: Flower2, perm: "decoration.view" },
@@ -37,7 +38,6 @@ const NAV: [string | undefined, Item[]][] = [
     { href: "/financas", label: "Resumo financeiro", icon: Wallet, perm: "finance.view" },
     { href: "/recebimentos", label: "Recebimentos", icon: Banknote, perm: "finance.view" },
     { href: "/despesas", label: "Despesas", icon: Receipt, perm: "finance.view" },
-    { href: "/caucoes", label: "Cauções", icon: ShieldCheck, perm: "finance.view" },
     { href: "/dividas", label: "Dívidas de clientes", icon: HandCoins, perm: "finance.view" },
   ]],
   ["Gestão", [
