@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
@@ -108,14 +109,15 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", f); document.body.style.overflow = ""; };
   }, [onClose]);
-  return (
-    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+
+    <div onSubmit={(e) => e.stopPropagation()} className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-label={title} className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl">
         <div className="mb-4 flex items-center gap-2"><h2 className="mr-auto text-lg font-semibold">{title}</h2><button type="button" className="btn-ghost px-2" onClick={onClose} aria-label="Fechar"><X className="h-5 w-5" /></button></div>
         {children}
       </div>
     </div>
-  );
+  , document.body);
 }
 /** Botão que abre uma janela; o conteúdo recebe close(). */
 export function Pop({ label, title, className = "btn-secondary", icon, children }: { label: ReactNode; title: string; className?: string; icon?: ReactNode; children: (close: () => void) => ReactNode }) {

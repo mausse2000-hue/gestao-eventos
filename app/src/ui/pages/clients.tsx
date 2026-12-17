@@ -17,16 +17,16 @@ export function ClientForm({ c, close, onSaved }: { c: Client | null; close: () 
   return (
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
-      const r = run((tx) => saveClient(tx, c?.id || null, { ...v, kind: v.kind as Client["kind"], code: "" }), c ? "Cliente actualizado." : "Cliente registado.");
+      const r = run((tx) => saveClient(tx, c?.id || null, { ...v, nuit: v.nuit.replace(/\D/g, ""), email: v.email.trim(), kind: v.kind as Client["kind"], code: "" }), c ? "Cliente actualizado." : "Cliente registado.");
       if (r) { close(); onSaved?.(r); }
     }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nome completo / empresa *" className="sm:col-span-2"><input className="input" required {...bind("name")} /></Field>
         <Field label="Tipo"><Select value={v.kind} onChange={(x) => set("kind")(x as Client["kind"])} options={opts(CLIENT_TYPE)} /></Field>
-        <Field label="NUIT" hint="9 dígitos (opcional)"><input className="input" inputMode="numeric" maxLength={9} {...bind("nuit")} /></Field>
+        <Field label="NUIT" hint="9 dígitos (opcional)"><input className="input" inputMode="numeric" {...bind("nuit")} /></Field>
         <Field label="Telefone *"><input className="input" type="tel" required {...bind("phone")} /></Field>
         <Field label="Telefone alternativo"><input className="input" type="tel" {...bind("phone2")} /></Field>
-        <Field label="E-mail"><input className="input" type="email" {...bind("email")} /></Field>
+        <Field label="E-mail"><input className="input" inputMode="email" {...bind("email")} /></Field>
         <Field label="Pessoa de contacto"><input className="input" {...bind("contact")} /></Field>
         <Field label="Endereço" className="sm:col-span-2"><input className="input" {...bind("address")} /></Field>
         <Field label="Observações" className="sm:col-span-2"><textarea className="input" rows={2} {...bind("notes")} /></Field>

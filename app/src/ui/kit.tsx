@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
@@ -88,8 +89,9 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
   }, [onClose]);
-  return (
-    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+
+    <div onSubmit={(e) => e.stopPropagation()} className="no-print fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={clsx("max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-100 bg-white px-5 py-3.5">
           <h2 className="font-serif text-lg font-semibold text-brand-950">{title}</h2>
@@ -98,7 +100,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         <div className="p-5">{children}</div>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 /** Botão que abre uma janela com formulário. `onSubmit` devolve true para fechar. */

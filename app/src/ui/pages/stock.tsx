@@ -390,7 +390,7 @@ function SupplierForm({ s, close, run }: { s: Supplier | null; close: () => void
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => saveSupplier(tx, s?.id || null, v), "Fornecedor guardado.")) close(); }}>
       <Field label="Nome *"><input className="input" required {...bind("name")} /></Field>
       <div className="grid grid-cols-2 gap-3"><Field label="Telefone"><input className="input" {...bind("phone")} /></Field><Field label="NUIT"><input className="input" inputMode="numeric" {...bind("nuit")} /></Field></div>
-      <Field label="E-mail"><input className="input" type="email" {...bind("email")} /></Field>
+      <Field label="E-mail"><input className="input" inputMode="email" {...bind("email")} /></Field>
       <Field label="Endereço"><input className="input" {...bind("address")} /></Field>
       <Field label="Observações"><input className="input" {...bind("notes")} /></Field>
       <button className="btn-primary w-full">Guardar</button>
