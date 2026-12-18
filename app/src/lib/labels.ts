@@ -92,6 +92,7 @@ export const EXPENSE_CATEGORY: Record<string, string> = {
   AGUA: "Água",
   RENDA: "Renda",
   COMUNICACOES: "Comunicações",
+  MENSALIDADES: "Mensalidades",
   OUTROS: "Outros custos operacionais",
 };
 export const CHARGE_TYPE: Record<string, string> = { DANO: "Dano", PERDA: "Perda", ATRASO: "Atraso", OUTRO: "Outro" };

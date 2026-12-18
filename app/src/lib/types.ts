@@ -11,6 +11,7 @@ export interface Settings {
   bank: string; mobileMoney: string;
   signalPct: number; lateFeePct: number; damagePct: number;
   terms: string; currency: "MT";
+  expenseCategories?: string[];
 }
 
 export interface User extends Rec {

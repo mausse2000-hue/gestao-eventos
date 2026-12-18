@@ -2,6 +2,7 @@
 import { round2, todayISO } from "./format";
 import { assert, type Tx } from "./db";
 import { totals } from "./reservations";
+import { EXPENSE_CATEGORY } from "./labels";
 import type { DB, Reservation } from "./types";
 
 export interface Balance { total: number; charges: number; due: number; paid: number; balance: number }
@@ -105,3 +106,24 @@ export function receivables(db: DB) {
 }
 
 export { todayISO };
+
+// ------------------------------------------------------------------ categorias de despesa (fixas + criadas pelo utilizador)
+export function expenseCategories(db: DB): [string, string][] {
+  return [...Object.entries(EXPENSE_CATEGORY), ...(db.settings.expenseCategories || []).map((n): [string, string] => [n, n])];
+}
+export const expenseLabel = (k: string) => EXPENSE_CATEGORY[k] || k;
+export function addExpenseCategory(tx: Tx, name: string) {
+  const n = name.trim();
+  assert(n, "Escreva o nome da categoria.");
+  const all = expenseCategories(tx.db).map(([, l]) => l.toLowerCase());
+  assert(!all.includes(n.toLowerCase()), "Essa categoria já existe.");
+  tx.db.settings = { ...tx.db.settings, expenseCategories: [...(tx.db.settings.expenseCategories || []), n] };
+  tx.db._meta.settings = Date.now();
+  tx.audit("Categoria de despesa criada", "", n);
+  return n;
+}
+export function removeExpenseCategory(tx: Tx, name: string) {
+  assert(!tx.db.expenses.some((e) => e.category === name), "Há despesas nesta categoria. Não pode ser apagada.");
+  tx.db.settings = { ...tx.db.settings, expenseCategories: (tx.db.settings.expenseCategories || []).filter((x) => x !== name) };
+  tx.db._meta.settings = Date.now();
+}

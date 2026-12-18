@@ -1,6 +1,7 @@
 // Relatórios (sempre calculados a partir dos dados registados), alertas e estatísticas.
 import { addDays, fmtDate, MONTHS_PT, mt, round2, todayISO } from "./format";
 import { CHARGE_TYPE, EXPENSE_CATEGORY, MOVEMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY } from "./labels";
+import { expenseLabel } from "./finance";
 import { capacity, HOLDING, inspectionsDue, lowStock, quantities, usages, peak } from "./stock";
 import { balanceOf, periodSummary, receivables } from "./finance";
 import { totals } from "./reservations";
@@ -119,7 +120,7 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
       const rows: Record<string, string | number>[] = [];
       for (const [k, v] of Object.entries(s.revenueByCat)) rows.push({ grupo: "Receitas", rubrica: REVENUE_CATEGORY[k] || k, valor: v });
       rows.push({ grupo: "Receitas", rubrica: "Total de receitas", valor: s.revenue });
-      for (const [k, v] of Object.entries(s.expenseByCat)) rows.push({ grupo: "Despesas", rubrica: EXPENSE_CATEGORY[k] || k, valor: v });
+      for (const [k, v] of Object.entries(s.expenseByCat)) rows.push({ grupo: "Despesas", rubrica: expenseLabel(k), valor: v });
       rows.push({ grupo: "Despesas", rubrica: "Total de despesas", valor: s.expenses });
       rows.push({ grupo: "Resultado", rubrica: "Lucro operacional (receitas − despesas)", valor: s.profit });
       rows.push({ grupo: "Caixa", rubrica: "Fluxo de caixa do período", valor: s.cashFlow });

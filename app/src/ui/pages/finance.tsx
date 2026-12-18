@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Plus, FileDown, FileSpreadsheet } from "lucide-react";
 import { addDays, fmtDate, mt, todayISO } from "../../lib/format";
-import { EXPENSE_CATEGORY, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY } from "../../lib/labels";
-import { periodSummary, receivables, registerExpense, registerPayment, voidExpense, voidPayment } from "../../lib/finance";
+import { PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY } from "../../lib/labels";
+import { addExpenseCategory, expenseCategories, expenseLabel, periodSummary, receivables, registerExpense, registerPayment, voidExpense, voidPayment } from "../../lib/finance";
 import { buildReport, REPORTS, type Filters } from "../../lib/reports";
 import { reportPdf, reportXlsx } from "../../lib/export";
 import { Alert, Card, Empty, Field, PageHeader, Stat, StatusBadge } from "../ui";
@@ -53,7 +53,7 @@ export function Finance() {
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Receitas por categoria"><HBarChart money data={Object.entries(s.revenueByCat).map(([k, v]) => ({ nome: REVENUE_CATEGORY[k] || k, valor: v }))} /></Card>
-        <Card title="Despesas por categoria"><HBarChart money data={Object.entries(s.expenseByCat).map(([k, v]) => ({ nome: EXPENSE_CATEGORY[k] || k, valor: v }))} /></Card>
+        <Card title="Despesas por categoria"><HBarChart money data={Object.entries(s.expenseByCat).map(([k, v]) => ({ nome: expenseLabel(k), valor: v }))} /></Card>
       </div>
     </>
   );
@@ -104,11 +104,17 @@ export function Payments() {
 
 function ExpenseForm({ close }: { close: () => void }) {
   const db = useDB(); const { user } = useUser(); const run = useAction();
+  const [newCat, setNewCat] = useState<string | null>(null);
   const { v, set, bind } = useForm({ amount: 0, category: "COMBUSTIVEL", description: "", method: "NUMERARIO", date: todayISO(), supplierId: "", ref: "" });
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (run((tx) => registerExpense(tx, v, user.id), "Despesa registada.")) close(); }}>
       <div className="grid grid-cols-2 gap-3"><Field label="Valor (MT)"><Num step="0.01" value={v.amount} onChange={set("amount")} /></Field><Field label="Data"><input type="date" className="input" {...bind("date")} /></Field></div>
-      <div className="grid grid-cols-2 gap-3"><Field label="Categoria"><Select value={v.category} onChange={set("category")} options={opts(EXPENSE_CATEGORY)} /></Field><Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field></div>
+      <div className="grid grid-cols-2 gap-3"><Field label="Categoria">{newCat !== null
+          ? <div className="flex gap-1"><input className="input" autoFocus placeholder="ex.: Mensalidade" value={newCat} onChange={(e) => setNewCat(e.target.value)} aria-label="Nome da categoria nova" />
+              <button type="button" className="btn-primary btn-sm" onClick={() => { const n = run((tx) => addExpenseCategory(tx, newCat), "Categoria criada."); if (n) { set("category")(n); setNewCat(null); } }}>Criar</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setNewCat(null)}>×</button></div>
+          : <select className="input" value={v.category} onChange={(e) => (e.target.value === "__nova" ? setNewCat("") : set("category")(e.target.value))}>{expenseCategories(db).map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="__nova">+ Nova categoria…</option></select>}</Field>
+        <Field label="Forma"><Select value={v.method} onChange={set("method")} options={opts(PAYMENT_METHOD)} /></Field></div>
       <Field label="Descrição *"><input className="input" required {...bind("description")} /></Field>
       <div className="grid grid-cols-2 gap-3"><Field label="Fornecedor"><Select value={v.supplierId} onChange={set("supplierId")} placeholder="—" options={db.suppliers.map((s) => [s.id, s.name])} /></Field><Field label="Referência / factura"><input className="input" {...bind("ref")} /></Field></div>
       <button className="btn-primary w-full">Registar despesa</button>
@@ -127,11 +133,11 @@ export function Expenses() {
     <>
       <PageHeader title="Despesas" subtitle="Aquisições e manutenções entram aqui automaticamente" actions={can("finance.manage") && <ModalButton label="Nova despesa" icon={<Plus className="h-4 w-4" />} className="btn-primary" title="Nova despesa">{(c) => <ExpenseForm close={c} />}</ModalButton>} />
       {ui}
-      <div className="mb-3 flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} /><Select className="max-w-[220px]" value={cat} onChange={setCat} placeholder="Todas as categorias" options={opts(EXPENSE_CATEGORY)} /></div>
+      <div className="mb-3 flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} /><Select className="max-w-[220px]" value={cat} onChange={setCat} placeholder="Todas as categorias" options={expenseCategories(db)} /></div>
       <Card pad={false}>
         {!rows.length ? <div className="p-5"><Empty>Sem despesas no período.</Empty></div> : <div className="table-wrap"><table className="tbl">
           <thead><tr><th>N.º</th><th>Data</th><th>Categoria</th><th>Descrição</th><th>Forma</th><th className="num">Valor</th><th></th></tr></thead>
-          <tbody>{slice.map((e) => <tr key={e.id} className={e.void ? "opacity-50" : ""}><td className="font-mono text-xs">{e.number}</td><td>{fmtDate(e.date)}</td><td>{EXPENSE_CATEGORY[e.category]}</td><td>{e.description}{e.ref && <div className="text-xs text-stone-500">{e.ref}</div>}</td><td>{PAYMENT_METHOD[e.method]}</td>
+          <tbody>{slice.map((e) => <tr key={e.id} className={e.void ? "opacity-50" : ""}><td className="font-mono text-xs">{e.number}</td><td>{fmtDate(e.date)}</td><td>{expenseLabel(e.category)}</td><td>{e.description}{e.ref && <div className="text-xs text-stone-500">{e.ref}</div>}</td><td>{PAYMENT_METHOD[e.method]}</td>
             <td className="num">{e.void ? <><s>{mt(e.amount)}</s><div className="text-xs text-rose-700">Anulada: {e.voidReason}</div></> : mt(e.amount)}</td>
             <td>{!e.void && can("finance.void") && <ConfirmButton danger className="btn-ghost btn-sm" label="Anular" title={`Anular ${e.number}`} message="A despesa fica marcada como anulada e registada na auditoria." requireReason="Motivo da anulação" confirmLabel="Anular" onConfirm={(why) => !!run((tx) => voidExpense(tx, e.id, why), "Despesa anulada.")} />}</td></tr>)}</tbody>
           <tfoot><tr><td colSpan={5} className="px-3 py-2.5 text-right font-medium">Total válido</td><td className="num px-3 font-semibold">{mt(total)}</td><td /></tr></tfoot>
