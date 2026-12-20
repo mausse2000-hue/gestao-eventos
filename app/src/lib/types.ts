@@ -12,6 +12,7 @@ export interface Settings {
   signalPct: number; lateFeePct: number; damagePct: number;
   terms: string; currency: "MT";
   expenseCategories?: string[];
+  shareCapital?: number; shareCapitalDate?: string;
 }
 
 export interface User extends Rec {
@@ -42,7 +43,7 @@ export type MovementType =
 export interface Movement extends Rec {
   productId: string; date: string; type: MovementType; qty: number;
   dTotal: number; dRented: number; dMaint: number; dDamaged: number;
-  ref: string; reason: string; userId: string; fromLoc?: string; toLoc?: string;
+  ref: string; reason: string; userId: string; fromLoc?: string; toLoc?: string; unitCost?: number;
 }
 
 export interface Maintenance extends Rec {

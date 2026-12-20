@@ -25,6 +25,7 @@ export const REPORTS: Record<string, { label: string; finance?: boolean; filters
   "mais-procurados": { label: "Materiais e serviços mais procurados", filters: ["periodo"] },
   eventos: { label: "Eventos realizados", filters: ["periodo", "cliente"] },
   financeiro: { label: "Receitas e despesas", finance: true, filters: ["periodo"] },
+  investimento: { label: "Capital social e investimento", finance: true, filters: ["periodo"] },
   lucros: { label: "Lucros por mês", finance: true, filters: ["periodo"] },
   dividas: { label: "Dívidas de clientes", finance: true, filters: ["cliente"] },
   desempenho: { label: "Desempenho mensal", finance: true, filters: ["periodo"] },
@@ -126,6 +127,34 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
       rows.push({ grupo: "Caixa", rubrica: "Fluxo de caixa do período", valor: s.cashFlow });
       return { title: REPORTS.financeiro.label, subtitle: periodLabel(f), columns: [{ key: "grupo", label: "Grupo" }, { key: "rubrica", label: "Rubrica" }, { key: "valor", label: "Valor", type: "money" }], rows };
     }
+    case "investimento": {
+      const inv = investment(db);
+      const capital = round2(db.settings.shareCapital || 0);
+      const rows: Record<string, string | number>[] = [];
+      rows.push({ grupo: "Capital", rubrica: "Capital social" + (db.settings.shareCapitalDate ? ` (desde ${fmtDate(db.settings.shareCapitalDate)})` : ""), qtd: "", valor: capital });
+      const byCat = new Map<string, { qty: number; value: number }>();
+      let periodTotal = 0, periodQty = 0, allTotal = 0;
+      for (const e of inv) {
+        if (e.date > f.to) continue;
+        allTotal += e.value;
+        if (e.date < f.from) continue;
+        const x = byCat.get(e.categoryId) || { qty: 0, value: 0 };
+        x.qty += e.qty; x.value += e.value; byCat.set(e.categoryId, x);
+        periodTotal += e.value; periodQty += e.qty;
+      }
+      rows.push({ grupo: "Capital investido", rubrica: `Capital investido em material (desde o início até ${fmtDate(f.to)})`, qtd: "", valor: round2(allTotal) });
+      for (const [cid, x] of [...byCat.entries()].sort((a, b) => b[1].value - a[1].value))
+        rows.push({ grupo: "Investido no período", rubrica: name(db.categories, cid), qtd: x.qty, valor: round2(x.value) });
+      rows.push({ grupo: "Investido no período", rubrica: "Total investido no período", qtd: periodQty, valor: round2(periodTotal) });
+      const diff = round2(capital - allTotal);
+      rows.push({ grupo: "Comparação", rubrica: diff >= 0 ? "Capital social ainda por investir" : "Investimento acima do capital social", qtd: "", valor: Math.abs(diff) });
+      if (capital > 0) rows.push({ grupo: "Comparação", rubrica: "Percentagem do capital já investida", qtd: "", valor: `${round2((allTotal / capital) * 100).toLocaleString("pt-PT")} %` });
+      const q = quantities(db);
+      const stockValue = round2(db.products.reduce((a, p) => a + (q.get(p.id)?.total || 0) * p.purchaseCost, 0));
+      rows.push({ grupo: "Património", rubrica: "Valor actual do material no armazém (a custo de aquisição)", qtd: "", valor: stockValue });
+      return { title: REPORTS.investimento.label, subtitle: periodLabel(f),
+        columns: [{ key: "grupo", label: "Grupo" }, { key: "rubrica", label: "Rubrica" }, { key: "qtd", label: "Unidades", type: "num" }, { key: "valor", label: "Valor", type: "money" }], rows };
+    }
     case "lucros": case "desempenho": {
       const rows = monthsBetween(f.from, f.to).map((m) => {
         const s = periodSummary(db, m.from, m.to);
@@ -155,6 +184,23 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
     }
   }
   return { title: "Relatório", columns: [], rows: [] };
+}
+
+/**
+ * Investimento em material: cada aquisição (ao custo pago) e cada entrada de stock fora de
+ * aquisições (ex.: quantidade inicial ao registar o material), ao custo da altura (ou, em registos antigos, ao custo de aquisição actual).
+ */
+export function investment(db: DB) {
+  const out: { date: string; categoryId: string; qty: number; value: number }[] = [];
+  const cat = (id: string) => db.products.find((p) => p.id === id)?.categoryId || "";
+  const fromPurchase = new Set(db.purchases.map((p) => p.number));
+  for (const p of db.purchases) for (const l of p.lines) out.push({ date: p.date, categoryId: cat(l.productId), qty: l.qty, value: l.qty * l.unitCost });
+  for (const m of db.movements) {
+    if (m.type !== "ENTRADA" || (m.ref && fromPurchase.has(m.ref))) continue;
+    const p = db.products.find((x) => x.id === m.productId);
+    if (p) out.push({ date: m.date, categoryId: p.categoryId, qty: m.qty, value: m.qty * (m.unitCost || p.purchaseCost) });
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ estatísticas para o painel

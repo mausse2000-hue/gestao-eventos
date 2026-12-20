@@ -28,7 +28,7 @@ export function saveProduct(tx: Tx, id: string | null, data: NewRec<Product> & {
   }
   const code = tx.nextNumber(cat.prefix, "products", "code", false, 4);
   const p = tx.insert("products", { ...rest, code });
-  if (initialQty > 0) move(tx, p.id, "ENTRADA", initialQty, { reason: "Quantidade inicial", userId });
+  if (initialQty > 0) move(tx, p.id, "ENTRADA", initialQty, { reason: "Quantidade inicial", userId, unitCost: p.purchaseCost });
   tx.audit("Material criado", code, `${p.name} · ${initialQty} un.`);
   return p;
 }

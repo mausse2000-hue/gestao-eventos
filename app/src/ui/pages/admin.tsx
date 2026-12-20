@@ -106,6 +106,8 @@ export function SettingsPage() {
         <Field label="Nome da empresa"><input className="input" {...b("name")} /></Field><Field label="NUIT"><input className="input" {...b("nuit")} /></Field>
         <Field label="Telefone"><input className="input" {...b("phone")} /></Field><Field label="E-mail"><input className="input" {...b("email")} /></Field>
         <Field label="Endereço" className="sm:col-span-2"><input className="input" {...b("address")} /></Field>
+        <Field label="Capital social (MT)" hint="Aparece no relatório Capital social e investimento."><Num step="0.01" value={s.shareCapital || 0} onChange={(v) => setS({ ...s, shareCapital: v })} /></Field>
+        <Field label="Data de constituição / entrada do capital"><input type="date" className="input" {...b("shareCapitalDate")} /></Field>
         <Field label="Dados bancários (aparecem nos documentos)"><textarea className="input" rows={2} {...b("bank")} /></Field><Field label="M-Pesa / e-Mola"><textarea className="input" rows={2} {...b("mobileMoney")} /></Field>
         <Field label="Logótipo" hint="Imagem pequena (PNG/JPG). Aparece nos documentos e no menu.">
           <div className="flex items-center gap-3">{s.logo && <img src={s.logo} alt="Logótipo" className="h-12 w-12 rounded-lg border object-contain" />}

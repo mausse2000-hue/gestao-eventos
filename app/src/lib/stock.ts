@@ -147,7 +147,7 @@ const DELTAS: Record<MovementType, (q: number) => [number, number, number, numbe
   ABATE_MANUTENCAO: (q) => [-q, 0, -q, 0],
 };
 
-export function move(tx: Tx, productId: string, type: MovementType, qty: number, opts: { reason?: string; ref?: string; date?: string; fromLoc?: string; toLoc?: string; userId?: string } = {}): Movement {
+export function move(tx: Tx, productId: string, type: MovementType, qty: number, opts: { reason?: string; ref?: string; date?: string; fromLoc?: string; toLoc?: string; userId?: string; unitCost?: number } = {}): Movement {
   assert(Number.isInteger(qty) && qty > 0, "A quantidade tem de ser um número inteiro maior que zero.");
   const [dTotal, dRented, dMaint, dDamaged] = DELTAS[type](qty);
   const q = qtyOf(tx.db, productId);
@@ -157,7 +157,7 @@ export function move(tx: Tx, productId: string, type: MovementType, qty: number,
   assert(after.total - after.rented - after.maint - after.damaged >= 0, `${p.name}: só existem ${q.available} unidades disponíveis no armazém.`);
   return tx.insert("movements", {
     productId, type, qty, dTotal, dRented, dMaint, dDamaged, date: opts.date || todayISO(),
-    ref: opts.ref || "", reason: opts.reason || "", userId: opts.userId || "", fromLoc: opts.fromLoc, toLoc: opts.toLoc,
+    ref: opts.ref || "", reason: opts.reason || "", userId: opts.userId || "", fromLoc: opts.fromLoc, toLoc: opts.toLoc, ...(opts.unitCost ? { unitCost: opts.unitCost } : {}),
   } as Omit<Movement, "id" | "_c" | "_u">);
 }
 
