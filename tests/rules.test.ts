@@ -180,16 +180,15 @@ describe("relatórios, alertas e segurança", () => {
 });
 
 describe("relatório de capital social e investimento", () => {
-  it("separa capital social, capital investido e investimento por tipo", () => {
+  it("põe cada material do armazém na rubrica Investimento", () => {
     transact((tx) => { tx.db.settings.shareCapital = 100000; });
     const p = transact((tx) => saveProduct(tx, null, { ...emptyProduct(), name: "Cadeira", categoryId: "cat-cad", priceDay: 50, purchaseCost: 500, replacementCost: 600, initialQty: 10 }, "u1"));
     transact((tx) => registerPurchase(tx, { date: todayISO(), supplierId: "", method: "NUMERARIO", notes: "", lines: [{ productId: p.id, qty: 20, unitCost: 400 }] }, "u1"));
     const r = buildReport(getDB(), "investimento", { from: day(-30), to: todayISO(), categoryId: "", clientId: "", status: "" });
-    const v = (rub: string) => r.rows.find((x) => String(x.rubrica).startsWith(rub))?.valor;
-    expect(v("Capital social")).toBe(100000);
-    expect(v("Capital investido")).toBe(10 * 500 + 20 * 400);
-    expect(v("Total investido no período")).toBe(13000);
-    expect(v("Capital social ainda por investir")).toBe(87000);
-    expect(r.rows.find((x) => x.grupo === "Investido no período" && x.rubrica !== "Total investido no período")?.qtd).toBe(30);
+    const row = (rub: string) => r.rows.find((x) => String(x.rubrica).startsWith(rub));
+    expect(row("Capital social")?.valor).toBe(100000);
+    expect(row("Cadeira")).toMatchObject({ grupo: "Investimento", qtd: 30, custo: 400, valor: 12000 });
+    expect(row("Total do investimento")?.valor).toBe(12000);
+    expect(row("Capital social ainda por investir")?.valor).toBe(88000);
   });
 });
