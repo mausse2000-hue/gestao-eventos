@@ -3,7 +3,16 @@ import { getDB, normalize, replaceDB, setPersistence } from "./db";
 import { createVault, findVaults, forCloud, merge, pullVault, pushVault, retireVault, type MergeStats } from "./sync";
 import type { DB } from "./types";
 
-const DB_NAME = "gestao-eventos";
+// Recomeço do zero (20/12/2026, pedido do dono): novo armazenamento e novo cofre de sincronização.
+// Os dados antigos deste aparelho são apagados na primeira abertura.
+const DB_NAME = "gestao-eventos-v2";
+try {
+  if (!localStorage.getItem("eventos.v2.limpo")) {
+    indexedDB.deleteDatabase("gestao-eventos");
+    for (const k of Object.keys(localStorage)) if (k.startsWith("eventos.") && !k.endsWith(".v2")) localStorage.removeItem(k);
+    localStorage.setItem("eventos.v2.limpo", "1");
+  }
+} catch { /* */ }
 function idb(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB_NAME, 1);
@@ -75,7 +84,7 @@ async function shrink(file: File, max: number): Promise<Blob> {
 }
 
 // ------------------------------------------------------------------ sincronização
-const SYNC_KEY = "eventos.sync";
+const SYNC_KEY = "eventos.sync.v2";
 export interface SyncCfg { token?: string; vault?: string; last?: number }
 let cfg: SyncCfg = {};
 try { cfg = JSON.parse(localStorage.getItem(SYNC_KEY) || "{}"); } catch { /* */ }

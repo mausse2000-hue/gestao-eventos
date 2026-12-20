@@ -39,7 +39,7 @@ export function randomPassword(): string {
 }
 
 // Sessão no aparelho (expira em 12 horas)
-const KEY = "eventos.sessao";
+const KEY = "eventos.sessao.v2";
 export function saveSession(userId: string) { localStorage.setItem(KEY, JSON.stringify({ userId, exp: Date.now() + 12 * 3600_000 })); }
 export function readSession(): string | null {
   try {
