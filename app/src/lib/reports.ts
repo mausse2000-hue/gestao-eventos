@@ -11,9 +11,9 @@ import type { PermissionCode } from "./permissions";
 
 export type Col = { key: string; label: string; type?: "text" | "num" | "money" };
 export type Report = { title: string; subtitle?: string; columns: Col[]; rows: Record<string, string | number>[]; totals?: Record<string, string | number> };
-export type Filters = { from: string; to: string; categoryId: string; clientId: string; status: string };
+export type Filters = { from: string; to: string; categoryId: string; clientId: string; status: string; date?: string };
 
-export const REPORTS: Record<string, { label: string; finance?: boolean; filters: ("periodo" | "categoria" | "cliente" | "estado")[] }> = {
+export const REPORTS: Record<string, { label: string; finance?: boolean; filters: ("data" | "periodo" | "categoria" | "cliente" | "estado")[] }> = {
   inventario: { label: "Inventário geral", filters: ["categoria"] },
   disponivel: { label: "Stock disponível", filters: ["categoria"] },
   alugados: { label: "Materiais alugados", filters: ["categoria"] },
@@ -25,7 +25,7 @@ export const REPORTS: Record<string, { label: string; finance?: boolean; filters
   "mais-procurados": { label: "Materiais e serviços mais procurados", filters: ["periodo"] },
   eventos: { label: "Eventos realizados", filters: ["periodo", "cliente"] },
   financeiro: { label: "Receitas e despesas", finance: true, filters: ["periodo"] },
-  investimento: { label: "Capital social e investimento", finance: true, filters: ["categoria"] },
+  investimento: { label: "Capital social e investimento", finance: true, filters: ["data", "categoria"] },
   lucros: { label: "Lucros por mês", finance: true, filters: ["periodo"] },
   dividas: { label: "Dívidas de clientes", finance: true, filters: ["cliente"] },
   desempenho: { label: "Desempenho mensal", finance: true, filters: ["periodo"] },
@@ -128,11 +128,14 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
       return { title: REPORTS.financeiro.label, subtitle: periodLabel(f), columns: [{ key: "grupo", label: "Grupo" }, { key: "rubrica", label: "Rubrica" }, { key: "valor", label: "Valor", type: "money" }], rows };
     }
     case "investimento": {
-      const capital = round2(db.settings.shareCapital || 0);
+      const at = f.date && f.date < t ? f.date : t;
+      const qa = quantities(db, at);
+      const capDate = db.settings.shareCapitalDate || "";
+      const capital = !capDate || capDate <= at ? round2(db.settings.shareCapital || 0) : 0;
       const rows: Record<string, string | number>[] = [];
       rows.push({ grupo: "Capital", rubrica: "Capital social" + (db.settings.shareCapitalDate ? ` (desde ${fmtDate(db.settings.shareCapitalDate)})` : ""), qtd: "", custo: "", valor: capital });
       let invQty = 0, invTotal = 0;
-      const items = prods.map((p) => ({ p, n: q.get(p.id)?.total || 0 })).filter((x) => x.n > 0)
+      const items = prods.map((p) => ({ p, n: qa.get(p.id)?.total || 0 })).filter((x) => x.n > 0)
         .sort((a, b) => name(db.categories, a.p.categoryId).localeCompare(name(db.categories, b.p.categoryId)) || a.p.name.localeCompare(b.p.name));
       for (const { p, n } of items) {
         const v = round2(n * p.purchaseCost);
@@ -144,7 +147,7 @@ export function buildReport(db: DB, kind: string, f: Filters): Report {
       const diff = round2(capital - invTotal);
       rows.push({ grupo: "Comparação", rubrica: diff >= 0 ? "Capital social ainda por investir" : "Investimento acima do capital social", qtd: "", custo: "", valor: Math.abs(diff) });
       if (capital > 0) rows.push({ grupo: "Comparação", rubrica: "Percentagem do capital investida", qtd: "", custo: "", valor: `${round2((invTotal / capital) * 100).toLocaleString("pt-PT")} %` });
-      return { title: REPORTS.investimento.label, subtitle: `Situação em ${fmtDate(t)}` + (f.categoryId ? ` · ${name(db.categories, f.categoryId)}` : ""),
+      return { title: REPORTS.investimento.label, subtitle: `Situação em ${fmtDate(at)}` + (f.categoryId ? ` · ${name(db.categories, f.categoryId)}` : ""),
         columns: [{ key: "grupo", label: "Grupo" }, { key: "rubrica", label: "Rubrica" }, { key: "qtd", label: "Unidades", type: "num" }, { key: "custo", label: "Custo unitário", type: "money" }, { key: "valor", label: "Valor", type: "money" }], rows };
     }
     case "lucros": case "desempenho": {

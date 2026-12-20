@@ -8,12 +8,13 @@ export const HOLDING: ResStatus[] = ["CONFIRMADA", "EM_PREPARACAO", "EM_EXECUCAO
 
 export interface Qty { total: number; rented: number; maint: number; damaged: number; available: number }
 
-export function quantities(db: DB): Map<string, Qty> {
+/** Quantidades actuais, ou no fim do dia `upTo` (AAAA-MM-DD) quando indicado. */
+export function quantities(db: DB, upTo?: string): Map<string, Qty> {
   const m = new Map<string, Qty>();
   for (const p of db.products) m.set(p.id, { total: 0, rented: 0, maint: 0, damaged: 0, available: 0 });
   for (const mv of db.movements) {
     const q = m.get(mv.productId);
-    if (!q) continue;
+    if (!q || (upTo && mv.date > upTo)) continue;
     q.total += mv.dTotal; q.rented += mv.dRented; q.maint += mv.dMaint; q.damaged += mv.dDamaged;
   }
   for (const q of m.values()) q.available = q.total - q.rented - q.maint - q.damaged;
