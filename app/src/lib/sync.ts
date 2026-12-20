@@ -64,7 +64,7 @@ export function merge(localRaw: DB, remoteRaw: DB | null): { db: DB; stats: Merg
 
 // ---------------------------------------------------------------- GitHub Gist
 const GH = "https://api.github.com";
-const FILE = "gestao-eventos.json";
+const FILE = "gestao-eventos-v2.json";
 
 async function gh(method: string, path: string, token: string, body?: unknown) {
   const res = await fetch(GH + path, {

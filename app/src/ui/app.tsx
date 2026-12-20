@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getDB, transact, setActor, uid } from "../lib/db";
 import { can, clearSession, hashPassword, newSalt, passwordProblem, readSession, saveSession } from "../lib/auth";
-import { setSyncToast, connectSync, flush } from "../lib/store";
+import { setSyncToast, connectSync, flush, syncCfg } from "../lib/store";
 import type { PermissionCode } from "../lib/permissions";
 import type { User } from "../lib/types";
 import { ToastProvider, UserCtx, useDB, useRoute, useToast, NoAccess, go } from "./kit";
@@ -112,7 +112,48 @@ function Login() {
         <button className="btn-primary w-full" disabled={busy}>Entrar</button>
       </form>
       <p className="mt-4 text-xs text-stone-500">Esqueceu-se da palavra-passe? Peça ao Administrador para a redefinir em Utilizadores.</p>
+      <details className="mt-4 rounded-xl border border-stone-200 p-3 text-sm">
+        <summary className="cursor-pointer font-medium text-brand-800">Sou o Administrador e esqueci a palavra-passe</summary>
+        <RecoverAdmin />
+      </details>
     </Centered>
+  );
+}
+
+/** Recuperação do Administrador: com a chave GitHub da sincronização, ou, sem sincronização, pela posse deste aparelho. */
+function RecoverAdmin() {
+  const db = useDB(); const toast = useToast();
+  const admins = db.users.filter((u) => u.role === "ADMIN" && u.active);
+  const stored = syncCfg().token || "";
+  const [f, setF] = useState({ userId: admins[0]?.id || "", key: "", confirm: "", pw: "", pw2: "" });
+  const [err, setErr] = useState("");
+  if (!admins.length) return <p className="mt-2 text-stone-600">Não há nenhum Administrador activo neste aparelho.</p>;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr("");
+    const u = admins.find((x) => x.id === f.userId);
+    if (!u) return setErr("Escolha o Administrador.");
+    if (stored ? f.key.trim() !== stored : f.confirm.trim().toUpperCase() !== "RECUPERAR") return setErr(stored ? "A chave GitHub não é a que está ligada neste aparelho." : "Escreva RECUPERAR para confirmar.");
+    const p = passwordProblem(f.pw); if (p) return setErr(p);
+    if (f.pw !== f.pw2) return setErr("As palavras-passe não coincidem.");
+    const salt = newSalt(); const hash = await hashPassword(f.pw, salt);
+    setActor(u.id);
+    transact((tx) => { tx.update("users", u.id, { salt, hash, mustChange: false, failed: 0, lockedUntil: 0 }); tx.audit("Palavra-passe do Administrador recuperada", u.login, stored ? "com a chave GitHub" : "neste aparelho, sem sincronização"); });
+    saveSession(u.id); location.hash = "/";
+    toast("Palavra-passe nova guardada. Bem-vindo de volta.", "good");
+  };
+  return (
+    <form className="mt-3 space-y-3" onSubmit={submit}>
+      <label className="block"><span className="label">Administrador</span>
+        <select className="input" value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>{admins.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.login})</option>)}</select></label>
+      {stored
+        ? <label className="block"><span className="label">Chave GitHub da sincronização</span><input className="input" type="password" autoComplete="off" placeholder="ghp_… ou github_pat_…" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} required /></label>
+        : <><p className="text-xs text-stone-600">A sincronização não está ligada neste aparelho, por isso a recuperação é feita aqui mesmo e fica registada na Auditoria. Depois de entrar, ligue a sincronização para proteger melhor o acesso.</p>
+          <label className="block"><span className="label">Escreva RECUPERAR para confirmar</span><input className="input" autoCapitalize="characters" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required /></label></>}
+      <label className="block"><span className="label">Nova palavra-passe</span><input className="input" type="password" autoComplete="new-password" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} required /></label>
+      <label className="block"><span className="label">Repetir nova palavra-passe</span><input className="input" type="password" autoComplete="new-password" value={f.pw2} onChange={(e) => setF({ ...f, pw2: e.target.value })} required /></label>
+      {err && <Alert tone="rose">{err}</Alert>}
+      <button className="btn-primary w-full">Guardar nova palavra-passe e entrar</button>
+    </form>
   );
 }
 
