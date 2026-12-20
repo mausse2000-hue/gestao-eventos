@@ -177,6 +177,7 @@ export function Reports() {
       <Card className="mb-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Field label="Relatório" className="lg:col-span-2"><Select value={kind} onChange={setKind} options={kinds.map(([k, r]) => [k, r.label])} /></Field>
+          {def.filters.includes("data") && <Field label="Data a analisar"><input type="date" className="input" value={f.date || t} max={t} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>}
           {def.filters.includes("periodo") && <><Field label="De"><input type="date" className="input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field><Field label="Até"><input type="date" className="input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field></>}
           {def.filters.includes("categoria") && <Field label="Categoria"><Select value={f.categoryId} onChange={(v) => setF({ ...f, categoryId: v })} placeholder="Todas" options={db.categories.map((c) => [c.id, c.name])} /></Field>}
           {def.filters.includes("cliente") && <Field label="Cliente"><Select value={f.clientId} onChange={(v) => setF({ ...f, clientId: v })} placeholder="Todos" options={db.clients.map((c) => [c.id, c.name])} /></Field>}

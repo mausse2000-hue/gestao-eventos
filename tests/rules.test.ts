@@ -190,5 +190,7 @@ describe("relatório de capital social e investimento", () => {
     expect(row("Cadeira")).toMatchObject({ grupo: "Investimento", qtd: 30, custo: 400, valor: 12000 });
     expect(row("Total do investimento")?.valor).toBe(12000);
     expect(row("Capital social ainda por investir")?.valor).toBe(88000);
+    const ontem = buildReport(getDB(), "investimento", { from: "", to: "", date: day(-1), categoryId: "", clientId: "", status: "" });
+    expect(ontem.rows.find((x) => String(x.rubrica).startsWith("Cadeira"))).toBeUndefined();
   });
 });
