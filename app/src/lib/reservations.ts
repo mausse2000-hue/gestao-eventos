@@ -2,7 +2,14 @@
 import { round2 } from "./format";
 import { BusinessError, assert, type Tx } from "./db";
 import { assertAvailable, deliveredFor, itemsNeed } from "./stock";
-import type { DB, Reservation, ResItem, ResService, ResStatus } from "./types";
+import type { DB, PriceTier, Product, Reservation, ResItem, ResService, ResStatus } from "./types";
+
+export const PRICE_TIER: Record<PriceTier, string> = { RETALHO: "Retalho", GROSSO: "Grosso" };
+
+/** Preço por dia do material para a tabela escolhida. Sem preço de grosso, usa o de retalho. */
+export function dayPrice(p: Pick<Product, "priceDay" | "priceWholesale">, tier: PriceTier = "RETALHO") {
+  return tier === "GROSSO" && (p.priceWholesale || 0) > 0 ? p.priceWholesale! : p.priceDay;
+}
 
 export function lineTotal(i: ResItem) { return round2(i.qty * i.unitPrice * i.periods); }
 export function serviceTotal(s: ResService) { return round2(s.qty * s.unitPrice); }
@@ -16,7 +23,7 @@ export function totals(r: Pick<Reservation, "items" | "services" | "discount">) 
 
 export type ResInput = Pick<Reservation,
   "clientId" | "eventType" | "eventName" | "eventDate" | "startTime" | "endTime" | "venue" | "guests" | "contact" |
-  "deliveryDate" | "returnDate" | "items" | "services" | "discount" | "advance" | "notes">;
+  "deliveryDate" | "returnDate" | "items" | "services" | "discount" | "advance" | "notes"> & { priceTier?: PriceTier };
 
 function validate(db: DB, d: ResInput) {
   assert(d.clientId && db.clients.some((c) => c.id === d.clientId), "Seleccione o cliente.");

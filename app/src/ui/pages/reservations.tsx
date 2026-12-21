@@ -3,12 +3,12 @@ import { Plus, Pencil, Trash2, Printer, Truck, PackageCheck, FileSignature, Bank
 import { fmtDate, fmtDateTime, mt, num, round2, todayISO } from "../../lib/format";
 import { CHARGE_TYPE, EVENT_TYPES, EXECUTION_STATUS, PAYMENT_METHOD, PAYMENT_TYPE, RESERVATION_STATUS, REVENUE_CATEGORY, SERVICE_TYPE, CONTRACT_STATUS } from "../../lib/labels";
 import { availability, HOLDING } from "../../lib/stock";
-import { changeStatus, createReservation, lineTotal, serviceTotal, setServiceStatus, totals, TRANSITIONS, updateReservation, type ResInput } from "../../lib/reservations";
+import { changeStatus, createReservation, dayPrice, lineTotal, PRICE_TIER, serviceTotal, setServiceStatus, totals, TRANSITIONS, updateReservation, type ResInput } from "../../lib/reservations";
 import { addCharge, contractOf, createContract, logisticsState, registerDelivery, registerReturn, waiveCharge } from "../../lib/contracts";
 import { balanceOf, defaultCategory, registerPayment, voidPayment } from "../../lib/finance";
 import { decoMaterials } from "../../lib/ops";
 import { savePhoto, photoURL } from "../../lib/store";
-import type { Reservation, ResItem, ResService, ResStatus } from "../../lib/types";
+import type { PriceTier, Reservation, ResItem, ResService, ResStatus } from "../../lib/types";
 import { Alert, Badge, Card, DL, Empty, Field, PageHeader, StatusBadge } from "../ui";
 import { ConfirmButton, ModalButton, Num, Select, SearchBox, Tabs, go, matches, opts, useAction, useCan, useDB, useForm, usePaged, useRoute, useToast, useUser } from "../kit";
 import { ClientForm } from "./clients";
@@ -92,7 +92,12 @@ const newKey = () => "s" + Date.now().toString(36) + (keySeq++).toString(36);
 export function ReservationForm({ id }: { id?: string }) {
   const db = useDB(); const { user } = useUser(); const run = useAction(); const { query } = useRoute(); const toast = useToast();
   const existing = id ? db.reservations.find((r) => r.id === id) : undefined;
-  const [f, setF] = useState<ResInput>(() => existing ? structuredClone({ ...blank(), ...existing }) : blank(query.get("cliente") || ""));
+  const [f, setF] = useState<ResInput>(() => {
+    if (existing) return structuredClone({ ...blank(), priceTier: "RETALHO" as PriceTier, ...existing });
+    const cid = query.get("cliente") || "";
+    return { ...blank(cid), priceTier: db.clients.find((c) => c.id === cid)?.priceTier || "RETALHO" };
+  });
+  const tier: PriceTier = f.priceTier || "RETALHO";
   const [pq, setPq] = useState(""); const [pcat, setPcat] = useState("");
   const set = <K extends keyof ResInput>(k: K, v: ResInput[K]) => setF((o) => ({ ...o, [k]: v }));
   const datesOk = !!(f.deliveryDate && f.returnDate && f.returnDate >= f.deliveryDate);
@@ -109,7 +114,7 @@ export function ReservationForm({ id }: { id?: string }) {
     setF((o) => {
       const ex = o.items.find((i) => i.productId === pid && (price === undefined || i.unitPrice === price));
       if (ex) return { ...o, items: o.items.map((i) => (i === ex ? { ...i, qty: i.qty + qty } : i)) };
-      const items = [...o.items, { productId: pid, qty, unit: "DIA" as const, periods: days, unitPrice: price ?? p.priceDay }];
+      const items = [...o.items, { productId: pid, qty, unit: "DIA" as const, periods: days, unitPrice: price ?? dayPrice(p, o.priceTier) }];
       let services = o.services;
       if (price === undefined && p.transportCost > 0 && !o.services.some((s) => s.type === "TRANSPORTE" && s.description.includes(p.name)))
         services = [...services, { key: newKey(), type: "TRANSPORTE", description: `Transporte · ${p.name}`, qty: 1, unitPrice: p.transportCost, status: "PLANEADO" }];
@@ -129,6 +134,11 @@ export function ReservationForm({ id }: { id?: string }) {
       return { ...o, items: o.items.flatMap((i) => { if (i.productId !== pid || i.unitPrice === 0) return [i]; if (done) return []; done = true; return [{ ...i, qty: q }]; }) };
     });
   };
+  /** Muda a tabela (retalho/grosso) e actualiza o preço dos materiais cobrados por dia. */
+  const applyTier = (t: PriceTier, clientId?: string) => setF((o) => ({
+    ...o, ...(clientId !== undefined ? { clientId } : {}), priceTier: t,
+    items: o.items.map((i) => { const p = db.products.find((x) => x.id === i.productId); return p && i.unit === "DIA" && i.unitPrice !== 0 ? { ...i, unitPrice: dayPrice(p, t) } : i; }),
+  }));
   const updItem = (i: number, patch: Partial<ResItem>) => setF((o) => ({ ...o, items: o.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const updSvc = (i: number, patch: Partial<ResService>) => setF((o) => ({ ...o, services: o.services.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const addDeco = (kind: "s" | "p", did: string) => {
@@ -158,8 +168,8 @@ export function ReservationForm({ id }: { id?: string }) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Cliente *" className="sm:col-span-2">
               <div className="flex gap-2">
-                <Select required value={f.clientId} onChange={(v) => set("clientId", v)} placeholder="Escolha o cliente…" options={db.clients.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => [c.id, `${c.name} · ${c.phone}`])} />
-                <ModalButton label={<Plus className="h-4 w-4" />} title="Novo cliente" wide>{(close) => <ClientForm c={null} close={close} onSaved={(c) => set("clientId", c.id)} />}</ModalButton>
+                <Select required value={f.clientId} onChange={(v) => applyTier(db.clients.find((c) => c.id === v)?.priceTier || "RETALHO", v)} placeholder="Escolha o cliente…" options={db.clients.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => [c.id, `${c.name} · ${c.phone}`])} />
+                <ModalButton label={<Plus className="h-4 w-4" />} title="Novo cliente" wide>{(close) => <ClientForm c={null} close={close} onSaved={(c) => applyTier(c.priceTier || "RETALHO", c.id)} />}</ModalButton>
               </div>
             </Field>
             <Field label="Tipo de evento *"><Select required value={f.eventType} onChange={(v) => set("eventType", v)} placeholder="Escolha…" options={EVENT_TYPES.map((e) => [e, e])} /></Field>
@@ -178,6 +188,14 @@ export function ReservationForm({ id }: { id?: string }) {
         </Card>
 
         <Card title="Materiais e brinquedos">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium">Preços:</span>
+            {(["RETALHO", "GROSSO"] as PriceTier[]).map((t) => (
+              <button key={t} type="button" aria-pressed={tier === t} className={tier === t ? "btn-primary btn-sm" : "btn-secondary btn-sm"} onClick={() => applyTier(t)}>
+                {t === "RETALHO" ? "Retalho (retalhista)" : "Grosso (grossista)"}
+              </button>))}
+            <span className="text-xs text-stone-500">Ao mudar, os preços por dia dos materiais já escolhidos são actualizados.</span>
+          </div>
           {!datesOk ? <p className="text-sm text-stone-500">Indique as datas de entrega e devolução para ver a disponibilidade.</p> : (
             <div className="grid gap-5 lg:grid-cols-2">
               <div>
@@ -185,7 +203,7 @@ export function ReservationForm({ id }: { id?: string }) {
                 <div className="max-h-80 overflow-y-auto rounded-xl border border-stone-200">
                   {prods.map((p) => { const a = av!.get(p.id)!; const q = f.items.filter((i) => i.productId === p.id && i.unitPrice !== 0).reduce((x, i) => x + i.qty, 0); return (
                     <div key={p.id} className={"flex w-full items-center justify-between gap-2 border-b border-stone-100 px-3 py-2 text-sm " + (q > 0 ? "bg-brand-50" : "")}>
-                      <span className="min-w-0"><span className="font-medium">{p.name}</span> <span className="text-xs text-stone-400">{p.code}</span><div className={"text-xs " + (q > a.available ? "font-semibold text-rose-700" : a.available > 0 ? "text-stone-500" : "text-rose-700")}>{a.available} livre(s) · {mt(p.priceDay)}/dia</div></span>
+                      <span className="min-w-0"><span className="font-medium">{p.name}</span> <span className="text-xs text-stone-400">{p.code}</span><div className={"text-xs " + (q > a.available ? "font-semibold text-rose-700" : a.available > 0 ? "text-stone-500" : "text-rose-700")}>{a.available} livre(s) · {mt(dayPrice(p, tier))}/dia{tier === "GROSSO" && !p.priceWholesale && <span className="text-stone-400"> (sem preço de grosso)</span>}</div></span>
                       <Num aria-label={"Quantidade de " + p.name} className="w-20 shrink-0 text-center" value={q} onChange={(v) => setQty(p.id, v)} />
                     </div>); })}
                   {!prods.length && <div className="p-4 text-sm text-stone-500">Nenhum material.</div>}
@@ -199,7 +217,7 @@ export function ReservationForm({ id }: { id?: string }) {
                       <button type="button" className="btn-ghost btn-sm" aria-label="Remover" onClick={() => setF((o) => ({ ...o, items: o.items.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" /></button></div>
                     <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
                       <label>Qtd.<Num value={it.qty} min="1" onChange={(v) => updItem(i, { qty: Math.round(v) })} /></label>
-                      <label>Cobrança<select className="input" value={it.unit} onChange={(e) => { const unit = e.target.value as "DIA" | "HORA"; updItem(i, { unit, unitPrice: unit === "HORA" ? p?.priceHour || 0 : p?.priceDay || 0 }); }}><option value="DIA">Por dia</option><option value="HORA">Por hora</option></select></label>
+                      <label>Cobrança<select className="input" value={it.unit} onChange={(e) => { const unit = e.target.value as "DIA" | "HORA"; updItem(i, { unit, unitPrice: unit === "HORA" ? p?.priceHour || 0 : p ? dayPrice(p, tier) : 0 }); }}><option value="DIA">Por dia</option><option value="HORA">Por hora</option></select></label>
                       <label>{it.unit === "HORA" ? "Horas" : "Dias"}<Num value={it.periods} min="1" onChange={(v) => updItem(i, { periods: v })} /></label>
                       <label>Preço (MT)<Num step="0.01" value={it.unitPrice} onChange={(v) => updItem(i, { unitPrice: v })} /></label>
                     </div>
@@ -376,7 +394,7 @@ export function ReservationDetail({ id }: { id: string }) {
           ["Cliente", c ? <a className="link" href={"#/clientes/" + c.id}>{c.name}</a> : "—"], ["Telefone", c?.phone || "—"], ["Tipo", r.eventType], ["Nome", r.eventName || "—"],
           ["Data", fmtDate(r.eventDate)], ["Horário", r.startTime ? `${r.startTime}${r.endTime ? " – " + r.endTime : ""}` : "—"], ["Local", r.venue], ["Convidados", r.guests ? num(r.guests) : "—"],
           ["Entrega", fmtDate(r.deliveryDate)], ["Devolução", fmtDate(r.returnDate)], ["Contacto no local", r.contact || "—"], ["Contrato", contract ? <>{contract.number} <StatusBadge map={CONTRACT_STATUS} value={contract.status} /></> : "—"],
-          ["Sinal combinado", mt(r.advance)], ["Observações", r.notes || "—"], ...(r.cancelReason ? [["Motivo do cancelamento", r.cancelReason] as [string, string]] : []),
+          ["Preços", PRICE_TIER[r.priceTier || "RETALHO"]], ["Sinal combinado", mt(r.advance)], ["Observações", r.notes || "—"], ...(r.cancelReason ? [["Motivo do cancelamento", r.cancelReason] as [string, string]] : []),
         ]} /></Card>
         <div className="space-y-5 lg:col-span-2">
           <Card title="Materiais" pad={false}>

@@ -47,7 +47,7 @@ export function Stock({ toys }: { toys?: boolean }) {
         </div>
         {rows.length === 0 ? <div className="p-5"><Empty>{db.products.length ? "Nenhum material corresponde à pesquisa." : "Ainda não há materiais. Registe o primeiro em \"Novo material\"."}</Empty></div> : (
           <div className="table-wrap"><table className="tbl">
-            <thead><tr><th>Código</th><th>Material</th><th>Categoria</th><th className="num">Total</th><th className="num">Disponível</th><th className="num">Alugada</th><th className="num">Manut.</th><th className="num">Danif.</th><th className="num">Preço/dia</th></tr></thead>
+            <thead><tr><th>Código</th><th>Material</th><th>Categoria</th><th className="num">Total</th><th className="num">Disponível</th><th className="num">Alugada</th><th className="num">Manut.</th><th className="num">Danif.</th><th className="num">Retalho/dia</th><th className="num">Grosso/dia</th></tr></thead>
             <tbody>{slice.map((p) => { const x = qty.get(p.id)!; const low = p.minStock > 0 && x.available < p.minStock; return (
               <tr key={p.id} className="cursor-pointer" onClick={() => go("/stock/" + p.id)}>
                 <td className="font-mono text-xs">{p.code}</td>
@@ -56,7 +56,7 @@ export function Stock({ toys }: { toys?: boolean }) {
                 <td className="num">{num(x.total)}</td>
                 <td className="num">{low ? <Badge tone="rose">{num(x.available)}</Badge> : num(x.available)}</td>
                 <td className="num">{num(x.rented)}</td><td className="num">{num(x.maint)}</td><td className="num">{num(x.damaged)}</td>
-                <td className="num">{mt(p.priceDay)}{p.priceHour > 0 && <div className="text-xs text-stone-500">{mt(p.priceHour)}/h</div>}</td>
+                <td className="num">{mt(p.priceDay)}{p.priceHour > 0 && <div className="text-xs text-stone-500">{mt(p.priceHour)}/h</div>}</td><td className="num">{p.priceWholesale ? mt(p.priceWholesale) : <span className="text-stone-400">—</span>}</td>
               </tr>); })}</tbody>
           </table></div>
         )}
@@ -106,7 +106,8 @@ export function ProductForm({ id }: { id?: string }) {
             {!id && <Field label="Quantidade inicial" hint="Fica registada como entrada no histórico."><Num value={v.initialQty} onChange={set("initialQty")} /></Field>}
             {id && <div className="text-sm text-stone-600 sm:col-span-2 lg:col-span-3">Para alterar quantidades use as operações na ficha do material (entradas, saídas, ajustes), para manter o histórico.</div>}
             <Field label="Stock mínimo (alerta)"><Num value={v.minStock} onChange={set("minStock")} /></Field>
-            <Field label="Preço de aluguer por dia (MT)"><Num step="0.01" value={v.priceDay} onChange={set("priceDay")} /></Field>
+            <Field label="Preço a retalho por dia (MT)" hint="Para clientes retalhistas."><Num step="0.01" value={v.priceDay} onChange={set("priceDay")} /></Field>
+            <Field label="Preço por grosso por dia (MT)" hint="Para grossistas. Vazio = igual ao retalho."><Num step="0.01" value={v.priceWholesale || 0} onChange={set("priceWholesale")} /></Field>
             <Field label="Preço por hora (MT)" hint="Opcional (brinquedos)"><Num step="0.01" value={v.priceHour} onChange={set("priceHour")} /></Field>
             <Field label="Custo de aquisição (MT)"><Num step="0.01" value={v.purchaseCost} onChange={set("purchaseCost")} /></Field>
             <Field label="Custo de reposição (MT)" hint="Usado para cobrar danos e perdas."><Num step="0.01" value={v.replacementCost} onChange={set("replacementCost")} /></Field>
@@ -196,7 +197,7 @@ export function ProductDetail({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Ficha" className="lg:col-span-2">
           <DL items={[
-            ["Preço por dia", mt(p.priceDay)], ["Preço por hora", p.priceHour ? mt(p.priceHour) : "—"], ["Custo de aquisição", mt(p.purchaseCost)], ["Custo de reposição", mt(p.replacementCost)],
+            ["Preço a retalho / dia", mt(p.priceDay)], ["Preço por grosso / dia", p.priceWholesale ? mt(p.priceWholesale) : "Igual ao retalho"], ["Preço por hora", p.priceHour ? mt(p.priceHour) : "—"], ["Custo de aquisição", mt(p.purchaseCost)], ["Custo de reposição", mt(p.replacementCost)],
             ["Cor", p.color || "—"], ["Tamanho", p.size || "—"], ["Material", p.material || "—"], ["Conservação", CONDITION[p.condition] || "—"],
             ["Localização", nameOf(db.locations, p.locationId)], ["Stock mínimo", num(p.minStock)],
             ...(cat?.kind === "BRINQUEDO" ? [
@@ -432,8 +433,8 @@ function RenameType({ id, name, kind, close }: { id: string; name: string; kind:
     <Field label="Nome"><input className="input" value={n} onChange={(e) => setN(e.target.value)} autoFocus /></Field>
     <p className="text-xs text-stone-500">Os códigos do material já registado não mudam.</p><button className="btn-primary w-full">Guardar</button></form>;
 }
-type ManyRow = { name: string; qty: number; priceDay: number; replacementCost: number };
-const blankRow = (): ManyRow => ({ name: "", qty: 0, priceDay: 0, replacementCost: 0 });
+type ManyRow = { name: string; qty: number; priceDay: number; priceWholesale: number; replacementCost: number };
+const blankRow = (): ManyRow => ({ name: "", qty: 0, priceDay: 0, priceWholesale: 0, replacementCost: 0 });
 function ManyProductsForm({ close, categoryId = "", toys }: { close: () => void; categoryId?: string; toys?: boolean }) {
   const db = useDB(); const run = useAction(); const { user } = useUser();
   const [cat, setCat] = useState(categoryId);
@@ -446,9 +447,10 @@ function ManyProductsForm({ close, categoryId = "", toys }: { close: () => void;
       {rows.map((r, i) => <div key={i} className="rounded-xl border border-stone-200 p-2">
         <div className="flex gap-2"><input className="input" aria-label={`Nome ${i + 1}`} placeholder={i === 0 ? "ex.: Cadeiras azuis" : i === 1 ? "ex.: Cadeiras verdes" : "Nome do material"} value={r.name} onChange={(e) => upd(i, { name: e.target.value })} />
           {rows.length > 1 && <button type="button" className="btn-ghost px-2" aria-label="Tirar linha" onClick={() => setRows(rows.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></button>}</div>
-        <div className="mt-2 grid grid-cols-3 gap-2 text-xs text-stone-500">
+        <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-stone-500 sm:grid-cols-4">
           <label>Quantidade que tem<Num aria-label={`Quantidade ${i + 1}`} value={r.qty} onChange={(v) => upd(i, { qty: v })} /></label>
-          <label>Preço por dia (MT)<Num aria-label={`Preço ${i + 1}`} step="0.01" value={r.priceDay} onChange={(v) => upd(i, { priceDay: v })} /></label>
+          <label>Retalho / dia (MT)<Num aria-label={`Preço ${i + 1}`} step="0.01" value={r.priceDay} onChange={(v) => upd(i, { priceDay: v })} /></label>
+          <label>Grosso / dia (MT)<Num aria-label={`Preço grosso ${i + 1}`} step="0.01" value={r.priceWholesale} onChange={(v) => upd(i, { priceWholesale: v })} /></label>
           <label>Custo de reposição<Num aria-label={`Reposição ${i + 1}`} step="0.01" value={r.replacementCost} onChange={(v) => upd(i, { replacementCost: v })} /></label>
         </div></div>)}
       <button type="button" className="btn-secondary w-full" onClick={() => setRows([...rows, blankRow()])}><Plus className="h-4 w-4" />Mais uma linha</button>
