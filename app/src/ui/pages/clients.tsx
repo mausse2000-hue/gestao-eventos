@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { fmtDate, mt } from "../../lib/format";
 import { CLIENT_TYPE, RESERVATION_STATUS } from "../../lib/labels";
-import { saveClient } from "../../lib/ops";
+import { deleteClient, saveClient } from "../../lib/ops";
 import { balanceOf } from "../../lib/finance";
 import { PRICE_TIER } from "../../lib/reservations";
 import type { Client, PriceTier } from "../../lib/types";
 import { Card, DL, Empty, Field, PageHeader, StatusBadge, Stat } from "../ui";
-import { ModalButton, Select, SearchBox, go, matches, opts, useAction, useCan, useDB, useForm, usePaged } from "../kit";
+import { ConfirmButton, ModalButton, Select, SearchBox, go, matches, opts, useAction, useCan, useDB, useForm, usePaged } from "../kit";
 
 export function ClientForm({ c, close, onSaved }: { c: Client | null; close: () => void; onSaved?: (c: Client) => void }) {
   const run = useAction();
@@ -63,7 +63,7 @@ export function Clients() {
 }
 
 export function ClientDetail({ id }: { id: string }) {
-  const db = useDB(); const can = useCan();
+  const db = useDB(); const can = useCan(); const run = useAction();
   const c = db.clients.find((x) => x.id === id);
   if (!c) return <Empty>Cliente não encontrado.</Empty>;
   const rs = db.reservations.filter((r) => r.clientId === id).sort((a, b) => (a.eventDate < b.eventDate ? 1 : -1));
@@ -75,6 +75,11 @@ export function ClientDetail({ id }: { id: string }) {
         actions={<>
           {can("reservations.manage") && <a className="btn-primary" href={`#/reservas/nova?cliente=${c.id}`}><Plus className="h-4 w-4" />Nova reserva</a>}
           {can("clients.manage") && <ModalButton label="Editar" icon={<Pencil className="h-4 w-4" />} title="Editar cliente" wide>{(close) => <ClientForm c={c} close={close} />}</ModalButton>}
+          {can("clients.manage") && <ConfirmButton danger label={<><Trash2 className="h-4 w-4" />Eliminar</>} title="Eliminar cliente" confirmLabel="Eliminar"
+            message={rs.length || db.payments.some((p) => p.clientId === c.id)
+              ? <>Este cliente tem reservas ou pagamentos e <b>não pode ser eliminado</b>, para não se perder o histórico. Pode apenas editar os dados.</>
+              : <>Eliminar <b>{c.name}</b>? Esta acção não pode ser desfeita.</>}
+            onConfirm={() => { if (!run((tx) => deleteClient(tx, c.id), "Cliente eliminado.")) return false; go("/clientes"); }} />}
         </>} />
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Stat label="Total contratado" value={mt(total)} /><Stat label="Pago" value={mt(paid)} tone="emerald" /><Stat label="Em dívida" value={mt(debt)} tone={debt > 0 ? "rose" : "stone"} />
