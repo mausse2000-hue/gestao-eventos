@@ -42,6 +42,16 @@ export function deleteProduct(tx: Tx, id: string) {
   tx.audit("Material eliminado", p.code, p.name);
 }
 
+/** Elimina um cliente sem reservas nem pagamentos (para não perder histórico). */
+export function deleteClient(tx: Tx, id: string) {
+  const c = tx.must("clients", id, "Cliente");
+  assert(!tx.db.reservations.some((r) => r.clientId === id), "Este cliente tem reservas. Não pode ser eliminado, para não se perder o histórico.");
+  assert(!tx.db.payments.some((p) => p.clientId === id), "Este cliente tem pagamentos registados. Não pode ser eliminado.");
+  tx.remove("clients", id);
+  tx.audit("Cliente eliminado", c.code, c.name);
+  return true;
+}
+
 export function saveClient(tx: Tx, id: string | null, d: NewRec<Client>) {
   assert(d.name.trim(), "Indique o nome do cliente.");
   assert(d.phone.trim(), "Indique o telefone.");

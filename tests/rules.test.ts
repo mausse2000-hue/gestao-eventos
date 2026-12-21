@@ -216,3 +216,15 @@ describe("preços retalho e grosso", () => {
     expect(() => transact((tx) => saveProduct(tx, null, { ...emptyProduct(), name: "X", categoryId: "cat-cad", priceWholesale: -1 }, "u1"))).toThrow();
   });
 });
+
+describe("eliminar cliente", () => {
+  it("elimina cliente sem histórico e recusa com reservas", async () => {
+    const { deleteClient } = await import("../app/src/lib/ops");
+    const a = client("Sem nada");
+    expect(transact((tx) => deleteClient(tx, a.id))).toBe(true);
+    expect(getDB().clients.some((c) => c.id === a.id)).toBe(false);
+    const b = client("Com reserva"); const p = product("Cadeira D", 10);
+    transact((tx) => createReservation(tx, resInput(b.id, p.id, 2), "u1"));
+    expect(() => transact((tx) => deleteClient(tx, b.id))).toThrow(/reservas/);
+  });
+});
