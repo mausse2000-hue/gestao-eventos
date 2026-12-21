@@ -9,7 +9,7 @@ type NewRec<T> = Omit<T, "id" | "_c" | "_u">;
 
 export const emptyProduct = (): NewRec<Product> & { initialQty: number } => ({
   code: "", name: "", categoryId: "", description: "", color: "", size: "", material: "", unit: "un.", condition: "BOM",
-  purchaseCost: 0, replacementCost: 0, priceDay: 0, priceHour: 0, locationId: "loc-principal", minStock: 0, active: true, notes: "",
+  purchaseCost: 0, replacementCost: 0, priceDay: 0, priceHour: 0, priceWholesale: 0, locationId: "loc-principal", minStock: 0, active: true, notes: "",
   ageMin: 0, ageMax: 0, capacity: 0, transportCost: 0, assemblyCost: 0, power: "", needsSupervisor: false, safety: "",
   inspectEveryDays: 0, lastInspection: "", initialQty: 0,
 });
@@ -17,7 +17,7 @@ export const emptyProduct = (): NewRec<Product> & { initialQty: number } => ({
 export function saveProduct(tx: Tx, id: string | null, data: NewRec<Product> & { initialQty?: number }, userId: string) {
   assert(data.name.trim(), "Indique o nome do material.");
   const cat = tx.must("categories", data.categoryId, "Categoria");
-  assert(data.priceDay >= 0 && data.priceHour >= 0 && data.replacementCost >= 0 && data.purchaseCost >= 0, "Os valores não podem ser negativos.");
+  assert(data.priceDay >= 0 && data.priceHour >= 0 && (data.priceWholesale || 0) >= 0 && data.replacementCost >= 0 && data.purchaseCost >= 0, "Os valores não podem ser negativos.");
   assert(data.minStock >= 0, "Stock mínimo inválido.");
   const { initialQty = 0, ...rest } = data;
   if (id) {
@@ -171,14 +171,14 @@ export function deleteCategory(tx: Tx, id: string) {
   tx.audit("Tipo de material eliminado", c.prefix, c.name);
 }
 /** Registar vários materiais do mesmo tipo de uma vez (ex.: cadeiras azuis, cadeiras verdes). */
-export function saveManyProducts(tx: Tx, categoryId: string, rows: { name: string; qty: number; priceDay: number; replacementCost: number }[], userId: string) {
+export function saveManyProducts(tx: Tx, categoryId: string, rows: { name: string; qty: number; priceDay: number; priceWholesale?: number; replacementCost: number }[], userId: string) {
   tx.must("categories", categoryId, "Tipo");
   const list = rows.filter((r) => r.name.trim());
   assert(list.length, "Escreva pelo menos um material.");
   for (const r of list) {
     assert(!tx.db.products.some((p) => p.name.trim().toLowerCase() === r.name.trim().toLowerCase()), `Já existe um material chamado «${r.name.trim()}».`);
     assert(r.qty >= 0, "A quantidade não pode ser negativa.");
-    saveProduct(tx, null, { ...emptyProduct(), categoryId, name: r.name.trim(), initialQty: Math.round(r.qty), priceDay: r.priceDay, replacementCost: r.replacementCost }, userId);
+    saveProduct(tx, null, { ...emptyProduct(), categoryId, name: r.name.trim(), initialQty: Math.round(r.qty), priceDay: r.priceDay, priceWholesale: r.priceWholesale || 0, replacementCost: r.replacementCost }, userId);
   }
   return list.length;
 }

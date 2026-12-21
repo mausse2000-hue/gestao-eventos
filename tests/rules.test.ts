@@ -194,3 +194,25 @@ describe("relatório de capital social e investimento", () => {
     expect(ontem.rows.find((x) => String(x.rubrica).startsWith("Cadeira"))).toBeUndefined();
   });
 });
+
+describe("preços retalho e grosso", () => {
+  it("usa o preço de grosso quando existe, senão o de retalho", async () => {
+    const { dayPrice } = await import("../app/src/lib/reservations");
+    expect(dayPrice({ priceDay: 50, priceWholesale: 35 }, "GROSSO")).toBe(35);
+    expect(dayPrice({ priceDay: 50, priceWholesale: 35 }, "RETALHO")).toBe(50);
+    expect(dayPrice({ priceDay: 50, priceWholesale: 0 }, "GROSSO")).toBe(50);
+    expect(dayPrice({ priceDay: 50 })).toBe(50);
+  });
+  it("guarda o preço de grosso do material, a tabela do cliente e da reserva", () => {
+    const p = transact((tx) => saveProduct(tx, null, { ...emptyProduct(), name: "Cadeira G", categoryId: "cat-cad", priceDay: 50, priceWholesale: 35, initialQty: 10 }, "u1"));
+    expect(getDB().products.find((x) => x.id === p.id)!.priceWholesale).toBe(35);
+    const c = transact((tx) => saveClient(tx, null, { name: "Revenda", kind: "EMPRESA", phone: "841234567", phone2: "", email: "", address: "", nuit: "", contact: "", notes: "", code: "", priceTier: "GROSSO" }));
+    expect(c.priceTier).toBe("GROSSO");
+    const d = resInput(c.id, p.id, 4);
+    d.priceTier = "GROSSO"; d.items[0].unitPrice = 35;
+    const r = transact((tx) => createReservation(tx, d, "u1"));
+    expect(r.priceTier).toBe("GROSSO");
+    expect(totals(r).total).toBe(140);
+    expect(() => transact((tx) => saveProduct(tx, null, { ...emptyProduct(), name: "X", categoryId: "cat-cad", priceWholesale: -1 }, "u1"))).toThrow();
+  });
+});

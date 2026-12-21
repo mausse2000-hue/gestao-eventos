@@ -27,7 +27,9 @@ export interface Supplier extends Rec { name: string; phone: string; email: stri
 export interface Product extends Rec {
   code: string; name: string; categoryId: string; description: string;
   color: string; size: string; material: string; unit: string; condition: string;
-  purchaseCost: number; replacementCost: number; priceDay: number; priceHour: number;
+  purchaseCost: number; replacementCost: number;
+  /** priceDay = preço a retalho por dia; priceWholesale = preço por grosso por dia (0 = igual ao retalho). */
+  priceDay: number; priceHour: number; priceWholesale?: number;
   locationId: string; minStock: number; active: boolean; notes: string;
   // brinquedos
   ageMin: number; ageMax: number; capacity: number; transportCost: number; assemblyCost: number;
@@ -57,6 +59,8 @@ export interface Purchase extends Rec { number: string; date: string; supplierId
 export interface Client extends Rec {
   code: string; name: string; kind: "PARTICULAR" | "EMPRESA"; phone: string; phone2: string; email: string;
   address: string; nuit: string; contact: string; notes: string;
+  /** Tabela de preços habitual do cliente (retalhista ou grossista). */
+  priceTier?: PriceTier;
 }
 
 export interface DecoService extends Rec {
@@ -67,6 +71,9 @@ export interface DecoPackage extends Rec {
   code: string; name: string; description: string; serviceIds: string[]; price: number; active: boolean;
   materials: { productId: string; qty: number }[];
 }
+
+/** Retalho = clientes finais; Grosso = revendedores / grandes quantidades. */
+export type PriceTier = "RETALHO" | "GROSSO";
 
 export type ResStatus = "PENDENTE" | "EM_ANALISE" | "CONFIRMADA" | "EM_PREPARACAO" | "EM_EXECUCAO" | "CONCLUIDA" | "CANCELADA";
 
@@ -81,6 +88,7 @@ export interface Reservation extends Rec {
   startTime: string; endTime: string; venue: string; guests: number; contact: string;
   deliveryDate: string; returnDate: string; status: ResStatus;
   items: ResItem[]; services: ResService[]; discount: number; advance: number; notes: string;
+  priceTier?: PriceTier;
   cancelReason: string; confirmedAt: number;
   history: { at: number; status: string; userId: string; note?: string }[];
   createdBy: string;
