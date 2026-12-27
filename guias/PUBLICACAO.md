@@ -16,6 +16,11 @@ git add -A && git commit -m "Actualização" && git push
 ```
 Os aparelhos instalados recebem a nova versão da próxima vez que abrirem o sistema com internet (o `sw.js` muda de versão em cada build).
 
+## Bloquear e desbloquear o sistema
+Em `bloqueio/config.json`, `"bloqueado": true` publica o ecrã **Sistema indisponível** nas duas versões; `false` volta a publicar o sistema. Em `whatsapp` fica o número que recebe os pedidos de permissão (só algarismos, com indicativo; vazio esconde o botão). Depois de alterar, `npm run build` e publicar.
+- Os dados dos aparelhos não são tocados.
+- Um aparelho sem internet continua a abrir a versão que tem guardada até se ligar.
+
 ## Instalar nos aparelhos
 Ver o [Guia de utilização](GUIA_UTILIZACAO.md#instalar-no-telemóvel-e-no-portátil).
 
