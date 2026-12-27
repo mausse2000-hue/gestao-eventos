@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-MZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b1e30">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<title>Sistema indisponível</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#4b1e30;color:#2b1a20;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:420px;background:#fbf9f6;border-radius:16px;padding:32px 24px;text-align:center}
+svg{width:48px;height:48px;color:#4b1e30}
+h1{margin:12px 0 8px;font-size:26px;line-height:1.2}
+p{margin:0 0 20px;color:#5f4d54}
+form{text-align:left}
+[hidden]{display:none}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,button{width:100%;min-height:48px;border-radius:10px;font:inherit}
+input{border:1px solid #a8969d;padding:0 14px;background:#fff;color:inherit;margin-bottom:12px}
+button{border:1px solid #4b1e30;background:#4b1e30;color:#fff;font-weight:600;cursor:pointer}
+#tentar{background:transparent;color:#4b1e30;margin-top:12px}
+:focus-visible{outline:3px solid #c08a3e;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+<h1>Sistema indisponível</h1>
+<p>Para voltar a usar, solicite a permissão do proprietário do sistema.</p>
+<form id="pedido" hidden>
+<label for="nome">O seu nome</label>
+<input id="nome" autocomplete="name" maxlength="80" required>
+<button>Pedir permissão por WhatsApp</button>
+</form>
+<button id="tentar" type="button">Tentar novamente</button>
+</main>
+<script>
+// Só o ecrã muda: os dados deste aparelho (IndexedDB) não são lidos nem apagados.
+const WHATSAPP = "__WHATSAPP__";
+const form = document.getElementById("pedido");
+form.hidden = !WHATSAPP;
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const nome = document.getElementById("nome").value.trim();
+  if (!nome) return;
+  const texto = "Olá, sou " + nome + ". Peço permissão para usar o sistema Gestão de Eventos.";
+  location.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(texto);
+});
+document.getElementById("tentar").addEventListener("click", () => location.reload());
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script>
+</body>
+</html>
